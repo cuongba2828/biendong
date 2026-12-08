@@ -1,0 +1,2247 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>BIỂN ĐÔNG: ĐÔ THỊ SỐNG</title>
+  <style>
+    :root {
+      --glass: rgba(15, 23, 42, 0.86);
+      --border: rgba(148, 163, 184, 0.32);
+      --accent: #14b8a6;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --txt: #f8fafc;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #020617; color: var(--txt);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+
+    /* START SCREEN */
+    #start-screen {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      background: radial-gradient(circle at 50% 25%, #0f2942 0%, #020617 75%);
+    }
+    #start-screen.hide { display: none; }
+    .start-card {
+      width: 100%; max-width: 410px; background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 20px;
+      padding: 20px; text-align: center; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .start-badge {
+      display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px;
+      color: #5eead4; background: rgba(20, 184, 166, 0.16);
+      border: 1px solid rgba(20, 184, 166, 0.45); border-radius: 99px; padding: 4px 12px; margin-bottom: 10px;
+    }
+    .start-card h1 { margin: 0 0 8px; font-size: 24px; font-weight: 900; letter-spacing: 0.5px; }
+    .start-card p { margin: 0 0 14px; font-size: 12.5px; line-height: 1.45; color: #cbd5e1; }
+    .gfx-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .gfx-btn {
+      flex: 1; padding: 10px; border-radius: 12px; border: 1px solid var(--border);
+      background: #1e293b; color: #cbd5e1; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .gfx-btn.active { background: #0d9488; border-color: #5eead4; color: #fff; }
+    .btn-play {
+      width: 100%; padding: 14px; border-radius: 14px; border: none;
+      background: linear-gradient(135deg, #14b8a6, #0284c7); color: #fff;
+      font-size: 15px; font-weight: 900; cursor: pointer; margin-bottom: 8px;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.4);
+    }
+    .btn-sec, .btn-pri, .btn-red {
+      padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 12px; font-weight: 700; cursor: pointer; color: #fff;
+    }
+    .btn-sec { background: #1e293b; }
+    .btn-pri { background: linear-gradient(135deg, #0d9488, #0284c7); border-color: #38bdf8; }
+    .btn-red { background: linear-gradient(135deg, #dc2626, #991b1b); border-color: #fca5a5; }
+    #start-err {
+      display: none; margin-top: 10px; padding: 10px; border-radius: 10px;
+      background: rgba(127, 29, 29, 0.85); border: 1px solid #f87171; font-size: 11.5px; color: #fecaca;
+    }
+    #start-err.show { display: block; }
+
+    /* HUD */
+    #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none; user-select: none; }
+    #hud.active { display: block; }
+    #hud.compact .sec-hud { display: none !important; }
+    #hud.driving #joystick-zone, #hud.driving #bot-right { display: none !important; }
+    #hud.driving #veh-ctrl-hud { display: flex !important; }
+    #camera-zone { position: fixed; top: 0; right: 0; width: 58%; height: 100%; pointer-events: auto; touch-action: none; z-index: 2; }
+
+    #top-left {
+      position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+      display: flex; flex-direction: column; gap: 6px; z-index: 14; pointer-events: auto; max-width: 52vw;
+    }
+    .hud-box {
+      background: var(--glass); border: 1px solid var(--border); border-radius: 12px;
+      padding: 6px 10px; font-size: 11px; backdrop-filter: blur(6px);
+    }
+    .bar-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+    .bar-row:last-child { margin-bottom: 0; }
+    .bar-trk { flex: 1; height: 6px; background: rgba(255, 255, 255, 0.14); border-radius: 99px; overflow: hidden; min-width: 72px; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.15s; }
+    #minimap-wrap {
+      width: 96px; height: 96px; border-radius: 14px; overflow: hidden;
+      border: 2px solid rgba(56, 189, 248, 0.55); background: #0f172a; cursor: pointer;
+    }
+    #minimap-cv { width: 100%; height: 100%; display: block; }
+    #mission-pill {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(250, 204, 21, 0.45);
+      color: #fef08a; border-radius: 10px; padding: 4px 8px; font-size: 10.5px; font-weight: 700;
+    }
+
+    #top-right {
+      position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 14; pointer-events: auto;
+    }
+    .trow { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    .chip {
+      background: var(--glass); border: 1px solid var(--border); color: #e2e8f0;
+      border-radius: 99px; padding: 5px 10px; font-size: 10.5px; font-weight: 700; cursor: pointer;
+    }
+    #wanted-box {
+      background: var(--glass); border: 1px solid var(--border); border-radius: 99px;
+      padding: 4px 10px; font-size: 13px; letter-spacing: 2px; color: #475569;
+    }
+    #wanted-box.hot { border-color: #ef4444; color: #facc15; box-shadow: 0 0 12px rgba(239, 68, 68, 0.45); }
+
+    #center-top {
+      position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 5px; z-index: 15; pointer-events: none;
+    }
+    #dist-banner {
+      opacity: 0; transition: opacity 0.35s; background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #38bdf8; color: #7dd3fc; padding: 4px 14px; border-radius: 99px;
+      font-size: 11.5px; font-weight: 800;
+    }
+    #dist-banner.show { opacity: 1; }
+    #police-pill, #jail-bar {
+      display: none; background: rgba(15, 23, 42, 0.92); border: 1px solid #38bdf8;
+      color: #bae6fd; padding: 4px 12px; border-radius: 99px; font-size: 11px; font-weight: 800;
+    }
+    #police-pill.show, #jail-bar.show { display: inline-block; }
+    #police-pill.danger { border-color: #ef4444; color: #fecaca; background: rgba(127, 29, 29, 0.9); }
+    #jail-bar { border-color: #f59e0b; color: #fde68a; }
+    #toast-box { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+    .toast {
+      background: rgba(15, 23, 42, 0.92); border: 1px solid #38bdf8; color: #f8fafc;
+      padding: 5px 12px; border-radius: 10px; font-size: 11px; font-weight: 700; max-width: 84vw; text-align: center;
+    }
+    .toast.warn { border-color: #f59e0b; color: #fef08a; }
+    .toast.danger { border-color: #ef4444; color: #fecaca; }
+
+    #sub-bar {
+      position: fixed; bottom: 132px; left: 50%; transform: translateX(-50%);
+      background: rgba(2, 6, 23, 0.86); border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc; padding: 6px 14px; border-radius: 12px; font-size: 12px; font-weight: 600;
+      max-width: 86vw; text-align: center; display: none; z-index: 16; pointer-events: none;
+    }
+    #sub-bar.show { display: block; }
+
+    #prog-wrap {
+      display: none; position: fixed; top: 44%; left: 50%; transform: translate(-50%, -50%);
+      width: 210px; background: var(--glass); border: 1px solid #f59e0b; border-radius: 12px;
+      padding: 10px; text-align: center; z-index: 20;
+    }
+    #prog-wrap.show { display: block; }
+    #prog-lbl { font-size: 11.5px; font-weight: 800; color: #fde047; margin-bottom: 6px; }
+    #prog-trk { width: 100%; height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+    #prog-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #f59e0b, #ef4444); }
+
+    /* ON-FOOT CONTROLS */
+    #joystick-zone {
+      position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom));
+      width: 114px; height: 114px; border-radius: 50%;
+      background: rgba(15, 23, 42, 0.52); border: 2px solid rgba(148, 163, 184, 0.45);
+      pointer-events: auto; touch-action: none; z-index: 16;
+    }
+    #joy-knob {
+      position: absolute; left: 50%; top: 50%; width: 46px; height: 46px;
+      margin: -23px 0 0 -23px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #5eead4, #0d9488);
+      border: 2px solid #ccfbf1; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    #bot-right {
+      position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; align-items: flex-end; gap: 7px; z-index: 16; pointer-events: auto;
+    }
+    .aux-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .aux-btn {
+      display: none; padding: 7px 11px; border-radius: 12px; border: 1.5px solid #7dd3fc;
+      background: linear-gradient(135deg, #0d9488, #0284c7); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .aux-btn.show { display: inline-flex; align-items: center; }
+    .aux-btn.hijack { background: linear-gradient(135deg, #dc2626, #991b1b); border-color: #fca5a5; }
+    #btn-surr { background: linear-gradient(135deg, #b45309, #78350f); border-color: #fcd34d; }
+    .mv-row { display: flex; gap: 6px; }
+    .mv-btn {
+      padding: 8px 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.88); color: #f8fafc; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .mv-btn.active { background: #0d9488; border-color: #5eead4; }
+    .npc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .nbtn {
+      min-width: 82px; padding: 10px 8px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.28);
+      color: #fff; font-size: 11px; font-weight: 900; cursor: pointer; text-align: center;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+    .nbtn:disabled { opacity: 0.38; filter: grayscale(0.6); cursor: not-allowed; }
+    #btn-danh { background: linear-gradient(135deg, #dc2626, #991b1b); }
+    #btn-chui { background: linear-gradient(135deg, #ea580c, #9a3412); }
+    #btn-cuop { background: linear-gradient(135deg, #7c3aed, #4c1d95); }
+    #btn-talk { background: linear-gradient(135deg, #0d9488, #0369a1); }
+
+    /* VEHICLE HUD & DEDICATED CONTROLS */
+    #veh-hud {
+      display: none; position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+      background: var(--glass); border: 1px solid rgba(56, 189, 248, 0.55); border-radius: 14px;
+      padding: 6px 12px; z-index: 15; pointer-events: auto; align-items: center; gap: 9px; font-size: 11px; font-weight: 700;
+    }
+    #veh-hud.show { display: flex; }
+    #veh-gear {
+      display: inline-block; min-width: 22px; text-align: center; padding: 2px 6px; border-radius: 6px;
+      background: rgba(56, 189, 248, 0.22); border: 1px solid #38bdf8; color: #7dd3fc; font-weight: 900;
+    }
+    #veh-ctrl-hud {
+      display: none; position: fixed; inset: 0; pointer-events: none; z-index: 17;
+      align-items: flex-end; justify-content: space-between;
+      padding: 12px max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+    .vctrl-left { display: flex; gap: 8px; align-items: flex-end; pointer-events: auto; }
+    .vctrl-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; }
+    .vctrl-row { display: flex; gap: 7px; align-items: flex-end; }
+    .vbtn {
+      min-width: 60px; height: 56px; border-radius: 14px; border: 1.5px solid rgba(148, 163, 184, 0.55);
+      background: rgba(15, 23, 42, 0.9); color: #fff; font-size: 11.5px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      touch-action: none; user-select: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+    .vbtn.active { transform: scale(0.94); filter: brightness(1.2); }
+    .vbtn.steer { width: 70px; height: 62px; font-size: 12.5px; border-color: #38bdf8; }
+    .vbtn.gas { width: 72px; height: 72px; background: linear-gradient(135deg, #16a34a, #15803d); border-color: #86efac; font-size: 13px; }
+    .vbtn.brake { width: 68px; height: 60px; background: linear-gradient(135deg, #dc2626, #991b1b); border-color: #fca5a5; font-size: 10.5px; text-align: center; line-height: 1.2; }
+    .vbtn.hb { width: 56px; height: 48px; background: linear-gradient(135deg, #d97706, #92400e); border-color: #fcd34d; font-size: 9.5px; text-align: center; line-height: 1.15; }
+    .vbtn.sm { min-width: 54px; height: 36px; font-size: 10px; padding: 0 9px; }
+    .vbtn.exit { background: linear-gradient(135deg, #2563eb, #1d4ed8); border-color: #93c5fd; }
+
+    /* FLOATING OVERLAYS */
+    #float-layer { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
+    .dmg-num {
+      position: absolute; font-size: 14px; font-weight: 900; color: #facc15;
+      text-shadow: 0 2px 4px #000; transform: translate(-50%, -50%);
+      animation: floatUp 0.9s ease-out forwards;
+    }
+    .dmg-num.crit { color: #f87171; font-size: 17px; }
+    @keyframes floatUp { 0% { opacity: 1; margin-top: 0; } 100% { opacity: 0; margin-top: -40px; } }
+    .bub {
+      position: absolute; max-width: 175px; background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.45); color: #f8fafc; font-size: 10.5px;
+      padding: 4px 8px; border-radius: 10px; transform: translate(-50%, -100%);
+      text-align: center; pointer-events: none;
+    }
+
+    /* 3-TIER DIALOGUE PANEL */
+    #dlg-panel {
+      display: none; position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom));
+      transform: translateX(-50%); width: min(520px, 95vw); max-height: 36vh;
+      background: rgba(15, 23, 42, 0.93); border: 1px solid rgba(56, 189, 248, 0.5);
+      border-radius: 16px; padding: 10px; z-index: 30; flex-direction: column; gap: 6px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.65);
+    }
+    #dlg-panel.open { display: flex; }
+    #dlg-panel.expanded { max-height: 62vh; }
+    .dlg-hd { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .stage-badge {
+      display: inline-block; font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px;
+      background: rgba(236, 72, 153, 0.22); border: 1px solid #f472b6; color: #fbcfe8; margin-left: 5px;
+    }
+    .dlg-rels { display: none; gap: 10px; font-size: 10.5px; color: #cbd5e1; }
+    #dlg-panel.expanded .dlg-rels { display: flex; }
+    .dlg-bd { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; min-height: 52px; padding-right: 3px; }
+    .msg { max-width: 86%; padding: 6px 10px; border-radius: 12px; font-size: 12px; line-height: 1.38; }
+    .msg.npc { align-self: flex-start; background: #1e293b; color: #f1f5f9; border: 1px solid rgba(148, 163, 184, 0.25); }
+    .msg.player { align-self: flex-end; background: #0d9488; color: #fff; }
+    .dlg-q { display: none; gap: 5px; flex-wrap: wrap; }
+    #dlg-panel.expanded .dlg-q { display: flex; }
+    .dlg-rom-q { display: none; gap: 5px; flex-wrap: wrap; }
+    #dlg-panel.open .dlg-rom-q.show { display: flex; }
+    .qchip {
+      background: #1e293b; border: 1px solid rgba(56, 189, 248, 0.45); color: #e0f2fe;
+      font-size: 10.5px; padding: 4px 8px; border-radius: 99px; cursor: pointer;
+    }
+    .qchip.rom { background: rgba(131, 24, 67, 0.85); border-color: #f472b6; color: #fbcfe8; }
+    .dlg-inrow { display: flex; gap: 6px; }
+    .dlg-in {
+      flex: 1; background: #0f172a; border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; color: #fff; font-size: 12.5px; outline: none;
+    }
+
+    /* MODALS */
+    .modal {
+      display: none; position: fixed; inset: 0; z-index: 40;
+      background: rgba(2, 6, 23, 0.78); align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal.open { display: flex; }
+    .mcard {
+      width: 100%; max-width: 460px; max-height: 84vh; background: #0f172a;
+      border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 16px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .mhd { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .mhd h2 { margin: 0; font-size: 15px; color: #5eead4; }
+    .mscr { overflow-y: auto; display: flex; flex-direction: column; gap: 7px; max-height: 58vh; }
+    .lrow {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: #1e293b; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 12px;
+    }
+    #fullmap-cv { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 12px; border: 1px solid var(--border); background: #020617; }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- START SCREEN -->
+  <div id="start-screen">
+    <div class="start-card">
+      <div class="start-badge">10 QUẬN VEN BIỂN • 160 CÔNG DÂN AI • NỘI THẤT THẬT</div>
+      <h1>BIỂN ĐÔNG: ĐÔ THỊ SỐNG</h1>
+      <p>Thế giới mở 3D tiếng Việt với Sân Vận Động Biển Đông, Công Viên Trung Tâm, quán Phở &amp; Cà Phê bước vào thật, 7 dòng xe có HUD lái riêng, tán tỉnh 5 giai đoạn, Công An &amp; Trại Tạm Giam canh gác nghiêm ngặt.</p>
+      <div class="gfx-row">
+        <button id="btn-gfx-low" type="button" class="gfx-btn active">Nhẹ cho Di động</button>
+        <button id="btn-gfx-high" type="button" class="gfx-btn">Đồ họa Cao</button>
+      </div>
+      <button id="btn-play" type="button" class="btn-play">CHƠI NGAY</button>
+      <button id="btn-open-set" type="button" class="btn-sec" style="width:100%;">Cài đặt giọng nói &amp; Điều khiển</button>
+      <div id="start-err"></div>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="camera-zone"></div>
+
+    <div id="top-left">
+      <div id="minimap-wrap" class="sec-hud" title="Mở Bản Đồ Toàn Thành Phố (M)">
+        <canvas id="minimap-cv" width="120" height="120"></canvas>
+      </div>
+      <div class="hud-box sec-hud">
+        <div class="bar-row"><span>❤️</span><div class="bar-trk"><div id="bar-hp" class="bar-fill" style="width:100%;background:#ef4444;"></div></div></div>
+        <div class="bar-row"><span>⚡</span><div class="bar-trk"><div id="bar-st" class="bar-fill" style="width:100%;background:#38bdf8;"></div></div></div>
+        <div class="bar-row"><span>🍜</span><div class="bar-trk"><div id="bar-hu" class="bar-fill" style="width:92%;background:#22c55e;"></div></div></div>
+        <div style="display:flex;justify-content:space-between;margin-top:4px;font-weight:800;">
+          <span id="cash-txt" style="color:#fde047;">500.000đ</span>
+          <span id="time-txt" style="color:#94a3b8;">09:00</span>
+        </div>
+      </div>
+      <div id="mission-pill" class="sec-hud">🎯 Khám phá Biển Đông &amp; trò chuyện công dân</div>
+    </div>
+
+    <div id="center-top">
+      <div id="dist-banner">Bãi Biển Biển Đông</div>
+      <div id="police-pill"></div>
+      <div id="jail-bar"><span id="jail-txt">TRẠI TẠM GIAM</span></div>
+      <div id="toast-box"></div>
+    </div>
+
+    <div id="top-right">
+      <div class="trow">
+        <div id="wanted-box">☆☆☆☆☆</div>
+        <button id="btn-hud-mode" type="button" class="chip">Thu gọn</button>
+      </div>
+      <div class="trow sec-hud">
+        <button id="btn-map" type="button" class="chip">Bản đồ</button>
+        <button id="btn-bag" type="button" class="chip">Túi đồ</button>
+        <button id="btn-dir" type="button" class="chip">160 Dân</button>
+        <button id="btn-contacts" type="button" class="chip">Danh bạ</button>
+        <button id="btn-set" type="button" class="chip">Cài đặt</button>
+      </div>
+    </div>
+
+    <div id="sub-bar"></div>
+    <div id="prog-wrap"><div id="prog-lbl">Đang phá khóa xe...</div><div id="prog-trk"><div id="prog-fill"></div></div></div>
+
+    <div id="veh-hud">
+      <span id="veh-gear">P</span>
+      <span id="veh-nm" style="color:#5eead4;">Sedan</span>
+      <span id="veh-spd">0 km/h</span>
+      <span id="veh-fuel" style="color:#fde047;">⛽ 100%</span>
+      <button id="btn-horn" type="button" class="chip">Còi (H)</button>
+    </div>
+
+    <!-- DEDICATED VEHICLE CONTROLS HUD -->
+    <div id="veh-ctrl-hud">
+      <div class="vctrl-left">
+        <button id="btn-steer-l" type="button" class="vbtn steer">◀ TRÁI</button>
+        <button id="btn-steer-r" type="button" class="vbtn steer">PHẢI ▶</button>
+      </div>
+      <div class="vctrl-right">
+        <div class="vctrl-row">
+          <button id="btn-vcam" type="button" class="vbtn sm">GÓC NHÌN</button>
+          <button id="btn-vhorn" type="button" class="vbtn sm">CÒI</button>
+          <button id="btn-vexit" type="button" class="vbtn sm exit">XUỐNG XE</button>
+        </div>
+        <div class="vctrl-row">
+          <button id="btn-handbrake" type="button" class="vbtn hb">PHANH<br>TAY</button>
+          <button id="btn-brake" type="button" class="vbtn brake">PHANH<br>/ LÙI</button>
+          <button id="btn-gas" type="button" class="vbtn gas">GA</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ON-FOOT CONTROLS -->
+    <div id="joystick-zone"><div id="joy-knob"></div></div>
+    <div id="bot-right">
+      <div class="aux-row">
+        <button id="btn-surr" type="button" class="aux-btn">ĐẦU HÀNG</button>
+        <button id="btn-ctx" type="button" class="aux-btn">TƯƠNG TÁC (E)</button>
+        <button id="btn-veh" type="button" class="aux-btn">VÀO XE (F)</button>
+      </div>
+      <div class="mv-row">
+        <button id="btn-spr" type="button" class="mv-btn">CHẠY NHANH</button>
+        <button id="btn-jmp" type="button" class="mv-btn">NHẢY</button>
+      </div>
+      <div class="npc-grid">
+        <button id="btn-danh" type="button" class="nbtn" disabled>ĐÁNH</button>
+        <button id="btn-chui" type="button" class="nbtn" disabled>CHỬI</button>
+        <button id="btn-cuop" type="button" class="nbtn" disabled>CƯỚP</button>
+        <button id="btn-talk" type="button" class="nbtn" disabled>TRÒ CHUYỆN</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="float-layer"></div>
+
+  <!-- 3-TIER DIALOGUE PANEL -->
+  <div id="dlg-panel">
+    <div class="dlg-hd">
+      <div>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;">
+          <span id="dlg-nm" style="font-size:13px;font-weight:800;color:#5eead4;">Công dân</span>
+          <span id="dlg-stage" class="stage-badge">Người lạ</span>
+        </div>
+        <div id="dlg-mt" style="font-size:10px;color:#94a3b8;">Nghề nghiệp</div>
+      </div>
+      <div style="display:flex;gap:4px;">
+        <button id="btn-dlg-exp" type="button" class="btn-sec" style="padding:4px 8px;font-size:10.5px;">Mở rộng</button>
+        <button id="btn-dlg-hist" type="button" class="btn-sec" style="padding:4px 8px;font-size:10.5px;">Lịch sử</button>
+        <button id="btn-dlg-cls" type="button" class="btn-red" style="padding:4px 8px;font-size:10.5px;">Đóng</button>
+      </div>
+    </div>
+    <div class="dlg-rels">
+      <div>Quen biết: <b id="rel-q">0</b></div>
+      <div>Thiện cảm: <b id="rel-t">0</b></div>
+      <div>Thù địch: <b id="rel-h">0</b></div>
+    </div>
+    <div id="dlg-bd" class="dlg-bd"></div>
+    <div id="dlg-rom-q" class="dlg-rom-q">
+      <button type="button" class="qchip rom" data-rom="compliment">✨ Khen ngợi</button>
+      <button type="button" class="qchip rom" data-rom="flirt">💬 Thả thính</button>
+      <button type="button" class="qchip rom" data-rom="care">🌿 Quan tâm</button>
+      <button type="button" class="qchip rom" data-rom="coffee">☕ Mời cà phê</button>
+      <button type="button" class="qchip rom" data-rom="dinner">🍽️ Mời ăn tối</button>
+      <button type="button" class="qchip rom" data-rom="contact">📱 Xin liên lạc</button>
+    </div>
+    <div class="dlg-q">
+      <button type="button" class="qchip" data-q="Hôm nay trông bạn có vẻ hơi mệt, công việc dạo này thế nào?">Hỏi thăm</button>
+      <button type="button" class="qchip" data-q="Đi theo tôi một đoạn được không?">Mời đi theo</button>
+      <button type="button" class="qchip" data-q="Bạn có việc gì cần tôi giúp kiếm thêm tiền không?">Xin việc làm</button>
+      <button type="button" class="qchip" data-q="Đứng chờ tôi ở đây một lát nhé.">Nhờ đứng chờ</button>
+    </div>
+    <div class="dlg-inrow">
+      <input id="dlg-in" class="dlg-in" type="text" placeholder="Nhập tiếng Việt để trò chuyện..." />
+      <button id="btn-dlg-send" type="button" class="btn-pri" style="padding:8px 13px;font-size:12px;">Gửi</button>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div id="hist-modal" class="modal"><div class="mcard"><div class="mhd"><h2 id="hist-ttl">Lịch sử hội thoại</h2><button type="button" class="btn-sec" data-close="hist-modal">Đóng</button></div><div id="hist-list" class="mscr"></div></div></div>
+  <div id="svc-modal" class="modal"><div class="mcard"><div class="mhd"><div><h2 id="svc-ttl">Dịch vụ</h2><div id="svc-sub" style="font-size:11px;color:#94a3b8;"></div></div><button type="button" class="btn-sec" data-close="svc-modal">Đóng</button></div><div id="svc-list" class="mscr"></div></div></div>
+  <div id="bag-modal" class="modal"><div class="mcard"><div class="mhd"><h2>Túi Đồ &amp; Vật Phẩm</h2><button type="button" class="btn-sec" data-close="bag-modal">Đóng</button></div><div id="bag-list" class="mscr"></div></div></div>
+  <div id="dir-modal" class="modal"><div class="mcard"><div class="mhd"><h2>Danh Bạ 160 Công Dân Biển Đông</h2><button type="button" class="btn-sec" data-close="dir-modal">Đóng</button></div><input id="dir-q" class="dlg-in" type="text" placeholder="Tìm theo tên, nghề nghiệp, quận..." /><div id="dir-list" class="mscr"></div></div></div>
+  <div id="contacts-modal" class="modal"><div class="mcard"><div class="mhd"><h2>Danh Bạ Điện Thoại Cá Nhân</h2><button type="button" class="btn-sec" data-close="contacts-modal">Đóng</button></div><div id="contacts-list" class="mscr"></div></div></div>
+  <div id="map-modal" class="modal"><div class="mcard"><div class="mhd"><h2>Bản Đồ 10 Quận Biển Đông</h2><button type="button" class="btn-sec" data-close="map-modal">Đóng</button></div><canvas id="fullmap-cv" width="440" height="440"></canvas><div style="font-size:10.5px;color:#cbd5e1;">Xanh lá: Bạn • Vàng: Quán/Trại giam • Ngọc: Sân Vận Động • Hồng: Công dân • Đỏ: Công An • Xanh dương: Xe.</div></div></div>
+  <div id="set-modal" class="modal"><div class="mcard"><div class="mhd"><h2>Cài Đặt Game</h2><button type="button" class="btn-sec" data-close="set-modal">Đóng</button></div>
+    <div class="lrow"><span>Giọng nói tiếng Việt (TTS)</span><input id="set-tts" type="checkbox" checked /></div>
+    <div class="lrow"><span>Độ nhạy xoay Camera</span><input id="set-sens" type="range" min="0.5" max="2.0" step="0.1" value="1.0" /></div>
+    <div class="lrow"><span>Lưu tiến trình ngay</span><button id="btn-save-now" type="button" class="btn-pri">Lưu</button></div>
+  </div></div>
+  <div id="arrest-modal" class="modal"><div class="mcard"><div class="mhd"><h2 style="color:#f87171;">🚔 BẠN ĐÃ BỊ BẮT GIỮ</h2></div><div id="arr-chg" style="font-size:12.5px;font-weight:700;color:#fecaca;"></div><div id="arr-pen" style="font-size:12px;color:#cbd5e1;line-height:1.45;"></div><button id="btn-go-jail" type="button" class="btn-red" style="width:100%;padding:12px;">VÀO TRẠI TẠM GIAM</button></div></div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const SAVE_KEY = 'biendong_save_v6';
+    const SafeStore = {
+      get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+    };
+    const fmtVND = n => Math.round(n).toLocaleString('vi-VN') + 'đ';
+
+    // -------------------------------------------------------------------------
+    // 1. DYNAMIC 3-CDN THREE.JS LOADER (NEVER FREEZES CHƠI NGAY)
+    // -------------------------------------------------------------------------
+    const THREE_CDNS = [
+      'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+      'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+      'https://unpkg.com/three@0.128.0/build/three.min.js'
+    ];
+    function loadThree() {
+      if (window.THREE) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        let idx = 0;
+        const next = () => {
+          if (idx >= THREE_CDNS.length) { resolve(false); return; }
+          const sc = document.createElement('script');
+          sc.src = THREE_CDNS[idx++];
+          sc.async = true;
+          const tm = setTimeout(() => { sc.onerror(); }, 6500);
+          sc.onload = () => { clearTimeout(tm); resolve(!!window.THREE); };
+          sc.onerror = () => { clearTimeout(tm); sc.remove(); next(); };
+          document.head.appendChild(sc);
+        };
+        next();
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. GAME CONFIGURATION (10 DISTRICTS, 7 VEHICLES, MENUS, DIALOGUE)
+    // -------------------------------------------------------------------------
+    const CFG = {
+      DISTRICTS: [
+        { id: 'beach', name: 'Bãi Biển Biển Đông', x: -108, z: 0 },
+        { id: 'downtown', name: 'Trung Tâm Thương Mại', x: 0, z: -20 },
+        { id: 'park', name: 'Công Viên Trung Tâm', x: 145, z: 0 },
+        { id: 'stadium', name: 'Khu Sân Vận Động Biển Đông', x: 155, z: 165 },
+        { id: 'shopping', name: 'Phố Mua Sắm & Chợ Đêm', x: -20, z: 130 },
+        { id: 'nightlife', name: 'Phố Giải Trí Về Đêm', x: -110, z: 155 },
+        { id: 'residential', name: 'Khu Dân Cư Đông Nam', x: 145, z: -150 },
+        { id: 'luxury', name: 'Khu Biệt Thự Ven Đồi', x: -110, z: -155 },
+        { id: 'industrial', name: 'Khu Công Nghiệp Cảng', x: 245, z: 60 },
+        { id: 'suburb', name: 'Ngoại Ô Thanh Bình', x: 15, z: -185 }
+      ],
+      VEHICLES: [
+        { id: 'sedan', name: 'Sedan Đô Thị', col: 0x0284c7, spd: 19, acc: 11, halfW: 1.05, halfL: 2.35, h: 1.4 },
+        { id: 'suv', name: 'SUV Gia Đình', col: 0x334155, spd: 18, acc: 10, halfW: 1.18, halfL: 2.65, h: 1.75 },
+        { id: 'sport', name: 'Xe Thể Thao', col: 0xdc2626, spd: 25, acc: 15, halfW: 1.05, halfL: 2.35, h: 1.2 },
+        { id: 'moto', name: 'Xe Máy Tay Ga', col: 0xf59e0b, spd: 21, acc: 14, halfW: 0.55, halfL: 1.25, h: 1.1 },
+        { id: 'van', name: 'Xe Giao Hàng', col: 0xf8fafc, spd: 16, acc: 8.5, halfW: 1.18, halfL: 2.7, h: 2.0 },
+        { id: 'taxi', name: 'Taxi Biển Đông', col: 0xeab308, spd: 19, acc: 11, halfW: 1.05, halfL: 2.35, h: 1.45 },
+        { id: 'truck', name: 'Xe Tải Nhẹ', col: 0x16a34a, spd: 15, acc: 7.5, halfW: 1.22, halfL: 2.8, h: 2.2 }
+      ],
+      MENUS: {
+        pho: [
+          { name: 'Phở Tái Chín Đặc Biệt', price: 55000, hp: 35, hu: 55, st: 20, col: 0xfef3c7 },
+          { name: 'Bún Chả Hà Nội', price: 50000, hp: 30, hu: 50, st: 18, col: 0xfde68a },
+          { name: 'Trà Đá Mát Lạnh', price: 10000, hp: 8, hu: 15, st: 25, col: 0x7dd3fc }
+        ],
+        cafe: [
+          { name: 'Cà Phê Sữa Đá Biển Đông', price: 32000, hp: 15, hu: 20, st: 55, col: 0x78350f },
+          { name: 'Bạc Xỉu Đá', price: 35000, hp: 18, hu: 24, st: 50, col: 0xd6d3d1 },
+          { name: 'Bánh Ngọt Tiramisu', price: 42000, hp: 22, hu: 38, st: 20, col: 0xf59e0b }
+        ],
+        shop: [
+          { name: 'Nước Suối Tinh Khiết', price: 12000, item: 'water', desc: 'Hồi +35 Thể lực' },
+          { name: 'Bánh Mì Thịt Nguội', price: 25000, item: 'bread', desc: 'Hồi +35 No bụng & +15 Máu' },
+          { name: 'Bộ Sơ Cứu Y Tế', price: 85000, item: 'medkit', desc: 'Hồi +60 Máu ngay lập tức' },
+          { name: 'Bộ Dụng Cụ Phá Khóa', price: 140000, item: 'lockpick', desc: 'Giảm 50% thời gian phá khóa xe' }
+        ]
+      },
+      INSULTS: [
+        'Đi đứng kiểu gì mà ngáng đường vậy hả?',
+        'Nhìn cái mặt đã thấy khó ưa rồi!',
+        'Tránh ra chỗ khác coi, phiền phức quá!',
+        'Nói chuyện kiểu gì mà vô duyên thế?'
+      ],
+      GREETINGS: {
+        street: ['Chào anh, hôm nay trời Biển Đông đẹp quá!', 'Anh ơi, đi dạo mát à?', 'Dạo này phố ven biển đông vui ghê!'],
+        familiar: ['Ơ, chào bạn quen! Hôm nay có chuyện gì vui không?', 'Lâu quá mới gặp lại ở khu này nhé!'],
+        hostile: ['Lại là mày à? Tránh xa tao ra!', 'Đừng có lại gần tao nữa!'],
+        staff: ['Mời quý khách ghé quán dùng món nhé!', 'Hôm nay quán có món mới ngon lắm anh ơi!'],
+        stadium: ['Hôm nay Sân Vận Động đá giao hữu đông vui lắm!', 'Vào khán đài cổ vũ đi bạn ơi!'],
+        park: ['Công Viên Trung Tâm chiều nay mát rượi luôn!', 'Chạy bộ vài vòng ở đây khỏe người hẳn!']
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // 3. AUDIO & VIETNAMESE VOICE SYSTEM (TTS + WEB AUDIO FALLBACK)
+    // -------------------------------------------------------------------------
+    class AudioSys {
+      constructor() { this.ctx = null; this.tts = true; this.speaking = false; this.subT = 0; }
+      init() {
+        try {
+          if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+        } catch (_) {}
+      }
+      beep(freq, dur, type = 'sine', vol = 0.08) {
+        try {
+          this.init(); if (!this.ctx) return;
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = type; o.frequency.value = freq; g.gain.value = vol;
+          o.connect(g); g.connect(this.ctx.destination);
+          o.start(); g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+          o.stop(this.ctx.currentTime + dur);
+        } catch (_) {}
+      }
+      sfxHit(heavy) { this.beep(heavy ? 95 : 150, 0.14, 'sawtooth', 0.12); }
+      sfxCarHit(heavy) { this.beep(heavy ? 68 : 110, heavy ? 0.28 : 0.16, 'square', 0.14); }
+      sfxHorn() { this.beep(380, 0.22, 'sawtooth', 0.08); this.beep(475, 0.22, 'sawtooth', 0.06); }
+      sfxSiren() { this.beep(640, 0.18, 'triangle', 0.07); setTimeout(() => this.beep(880, 0.22, 'triangle', 0.07), 190); }
+      cadence(pitch) {
+        for (let i = 0; i < 4; i++) setTimeout(() => this.beep(210 * pitch + (i % 2) * 55, 0.08, 'triangle', 0.035), i * 110);
+      }
+      showSub(who, txt) {
+        const el = document.getElementById('sub-bar');
+        if (!el) return;
+        el.textContent = `${who}: "${txt}"`;
+        el.classList.add('show');
+        clearTimeout(this.subT);
+        this.subT = setTimeout(() => el.classList.remove('show'), Math.min(5500, 1800 + txt.length * 42));
+      }
+      speak(who, txt, pitch = 1.0, rate = 1.0) {
+        this.showSub(who, txt);
+        if (!this.tts) return;
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(txt);
+            u.lang = 'vi-VN'; u.pitch = pitch; u.rate = rate;
+            const vs = window.speechSynthesis.getVoices();
+            const vi = vs.find(v => v.lang && v.lang.toLowerCase().startsWith('vi'));
+            if (vi) u.voice = vi;
+            this.speaking = true;
+            u.onend = u.onerror = () => { this.speaking = false; };
+            window.speechSynthesis.speak(u);
+            return;
+          }
+        } catch (_) {}
+        this.cadence(pitch);
+      }
+      speakNPC(n, txt, expr = 'neutral') {
+        n.talkT = Math.min(4.2, 1.2 + txt.length * 0.04);
+        n.gestT = 1.4; n.expr = expr;
+        this.speak(n.fullName, txt, n.voice.pitch, n.voice.rate);
+      }
+      speakPolice(txt) { this.speak('🚔 Công An Biển Đông', txt, 0.86, 1.05); }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. UI HELPER (TOASTS, FLOATING DAMAGE, BUBBLES, WANTED)
+    // -------------------------------------------------------------------------
+    class UIHelper {
+      constructor() { this.cam = null; this.bubs = []; }
+      toast(msg, type = 'info') {
+        const box = document.getElementById('toast-box'); if (!box) return;
+        while (box.children.length >= 2) box.firstChild.remove();
+        const d = document.createElement('div');
+        d.className = 'toast ' + (type === 'warn' ? 'warn' : type === 'danger' ? 'danger' : '');
+        d.textContent = msg; box.appendChild(d);
+        setTimeout(() => d.remove(), 2600);
+      }
+      proj(pos, yOff = 1.8) {
+        if (!this.cam) return null;
+        const v = pos.clone(); v.y += yOff; v.project(this.cam);
+        if (v.z > 1) return null;
+        return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+      }
+      dmg(pos, txt, crit) {
+        const p = this.proj(pos, 1.9); if (!p) return;
+        const d = document.createElement('div');
+        d.className = 'dmg-num' + (crit ? ' crit' : '');
+        d.textContent = txt; d.style.left = p.x + 'px'; d.style.top = p.y + 'px';
+        document.getElementById('float-layer').appendChild(d);
+        setTimeout(() => d.remove(), 920);
+      }
+      bubble(pos, txt) {
+        const el = document.createElement('div'); el.className = 'bub'; el.textContent = txt;
+        document.getElementById('float-layer').appendChild(el);
+        this.bubs.push({ el, pos, t: 2.8 });
+      }
+      updateBubs(dt) {
+        for (let i = this.bubs.length - 1; i >= 0; i--) {
+          const b = this.bubs[i]; b.t -= dt;
+          if (b.t <= 0) { b.el.remove(); this.bubs.splice(i, 1); continue; }
+          const p = this.proj(b.pos, 2.25);
+          if (!p) { b.el.style.display = 'none'; }
+          else { b.el.style.display = 'block'; b.el.style.left = p.x + 'px'; b.el.style.top = p.y + 'px'; }
+        }
+      }
+      setWanted(lv) {
+        const el = document.getElementById('wanted-box'); if (!el) return;
+        el.textContent = '★'.repeat(lv) + '☆'.repeat(5 - lv);
+        el.classList.toggle('hot', lv > 0);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. CHARACTER RIG & COLLISION ENGINE
+    // -------------------------------------------------------------------------
+    function makeRig(app) {
+      const root = new THREE.Group(), pivot = new THREE.Group(); root.add(pivot);
+      const mSk = new THREE.MeshStandardMaterial({ color: app.skin || 0xf1c29b, roughness: 0.7 });
+      const mSh = new THREE.MeshStandardMaterial({ color: app.shirt || 0x0d9488, roughness: 0.8 });
+      const mPt = new THREE.MeshStandardMaterial({ color: app.pants || 0x1e293b, roughness: 0.85 });
+      const mHr = new THREE.MeshStandardMaterial({ color: app.hair || 0x111827, roughness: 0.9 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.24), mSh); torso.position.y = 1.12; pivot.add(torso);
+      const headG = new THREE.Group(); headG.position.y = 1.48; pivot.add(headG);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.3, 0.28), mSk); head.position.y = 0.15; headG.add(head);
+      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.3, app.longHair ? 0.34 : 0.12, 0.3), mHr);
+      hair.position.set(0, app.longHair ? 0.18 : 0.27, app.longHair ? -0.04 : 0); headG.add(hair);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0x7f1d1d }));
+      mouth.position.set(0, 0.07, 0.145); headG.add(mouth);
+      const bL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 0.02), mHr); bL.position.set(-0.06, 0.2, 0.145); headG.add(bL);
+      const bR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 0.02), mHr); bR.position.set(0.06, 0.2, 0.145); headG.add(bR);
+
+      const mkLimb = (w, h, d, mat, x, y) => {
+        const g = new THREE.Group(); g.position.set(x, y, 0);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.y = -h / 2; g.add(m);
+        const el = new THREE.Group(); el.position.y = -h * 0.5; g.add(el);
+        pivot.add(g); return { sh: g, hip: g, el };
+      };
+      const lA = mkLimb(0.14, 0.54, 0.14, mSh, -0.31, 1.38);
+      const rA = mkLimb(0.14, 0.54, 0.14, mSh, 0.31, 1.38);
+      const lL = mkLimb(0.17, 0.78, 0.18, mPt, -0.12, 0.82);
+      const rL = mkLimb(0.17, 0.78, 0.18, mPt, 0.12, 0.82);
+
+      const phone = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.02), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      phone.position.set(0, -0.25, 0.08); phone.visible = false; rA.el.add(phone);
+      if (app.scale) root.scale.setScalar(app.scale);
+      return { root, pivot, headG, mouth, bL, bR, lA, rA, lL, rL, phone };
+    }
+
+    class CollisionSys {
+      constructor() { this.boxes = []; }
+      addBox(cx, cz, w, d) { this.boxes.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 }); }
+      blocked(x, z, r, vehs, ignoreV) {
+        if (x < -148 || x > 280 || z < -245 || z > 245) return true;
+        for (let i = 0; i < this.boxes.length; i++) {
+          const b = this.boxes[i];
+          if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
+        }
+        if (vehs) {
+          for (let i = 0; i < vehs.length; i++) {
+            const v = vehs[i]; if (v === ignoreV) continue;
+            const dx = x - v.root.position.x, dz = z - v.root.position.z;
+            const c = Math.cos(v.root.rotation.y), s = Math.sin(v.root.rotation.y);
+            const lx = dx * c - dz * s, lz = dx * s + dz * c;
+            if (Math.abs(lx) < v.halfW + r && Math.abs(lz) < v.halfL + r) return true;
+          }
+        }
+        return false;
+      }
+      move(pos, dx, dz, r, vehs) {
+        if (!this.blocked(pos.x + dx, pos.z, r, vehs)) pos.x += dx;
+        if (!this.blocked(pos.x, pos.z + dz, r, vehs)) pos.z += dz;
+      }
+      separate(a, b, minD, ratio = 0.5) {
+        const dx = a.x - b.x, dz = a.z - b.z, d2 = dx * dx + dz * dz;
+        if (d2 > 0.0001 && d2 < minD * minD) {
+          const d = Math.sqrt(d2), push = (minD - d), nx = dx / d, nz = dz / d;
+          a.x += nx * push * ratio; a.z += nz * push * ratio;
+          b.x -= nx * push * (1 - ratio); b.z -= nz * push * (1 - ratio);
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. 160 UNIQUE VIETNAMESE NPC DATABASE (WITH ROMANCE & SOCIAL LINKS)
+    // -------------------------------------------------------------------------
+    class NPCDB {
+      constructor() { this.list = []; this.build160(); }
+      build160() {
+        const heroes = [
+          { nm: 'Nguyễn Minh Anh', age: 24, g: 'Nữ', occ: 'Chủ quán Cà Phê Sóng Biển', per: 'lãng mạn', d: 'beach', x: -78, z: -12, sh: 0xf472b6, brv: 0.38, role: 'owner', wp: 'cafe', hi: 'Chào anh! Hôm nay trời biển mát quá, anh muốn dùng cà phê hay ngồi hóng gió?' },
+          { nm: 'Vũ Thị Mai Hương', age: 44, g: 'Nữ', occ: 'Chủ quán Phở Bắc 24H', per: 'thân thiện', d: 'beach', x: -78, z: -36, sh: 0xb91c1c, brv: 0.48, role: 'owner', wp: 'pho', hi: 'Chào cháu! Nồi nước dùng cô ninh từ sáng sớm, vào làm bát phở tái chín nhé!' },
+          { nm: 'Huỳnh Ngọc Lan', age: 48, g: 'Nữ', occ: 'Chủ Tạp Hóa Cô Ba', per: 'nói nhiều', d: 'beach', x: -78, z: 16, sh: 0x0284c7, brv: 0.52, role: 'shopkeeper', wp: 'shop', hi: 'Cô Ba có đủ nước suối, bánh mì, bộ sơ cứu với cả bộ phá khóa nè con!' },
+          { nm: 'Trần Tuấn Sẹo', age: 32, g: 'Nam', occ: 'Dân anh chị bãi biển', per: 'châm biếm', d: 'beach', x: -94, z: 4, sh: 0x1e293b, brv: 0.92, role: 'civ', wp: null, hi: 'Nhìn cái gì mà nhìn? Mới dạt về khu Biển Đông này à?' },
+          { nm: 'Lý Văn Cường', age: 38, g: 'Nam', occ: 'Bảo vệ Sân Vận Động Biển Đông', per: 'nghiêm túc', d: 'stadium', x: 112, z: 165, sh: 0x1e3a8a, brv: 0.85, role: 'security', wp: 'stadium', hi: 'Sân Vận Động Biển Đông mở cửa tự do, mời anh vào khán đài xem bóng!' },
+          { nm: 'Nguyễn Hải Long', age: 36, g: 'Nam', occ: 'Quản giáo Trại Tạm Giam', per: 'nghiêm túc', d: 'downtown', x: 22, z: -76, sh: 0x1d4ed8, brv: 0.92, role: 'guard', wp: 'jail', hi: 'Chấp hành tốt nội quy trại tạm giam sẽ sớm được trả tự do.' },
+          { nm: 'Phan Đức Lợi', age: 31, g: 'Nam', occ: 'Phạm nhân Trại Tạm Giam', per: 'hài hước', d: 'downtown', x: 28, z: -83, sh: 0xf97316, brv: 0.6, role: 'inmate', wp: 'jail', hi: 'Này bạn mới vào à? Chờ lúc quản giáo đi tuần sang cánh Tây rồi hãy đụng vào lưới thông gió phía Đông nhé!' },
+          { nm: 'Lê Minh Tuấn', age: 29, g: 'Nam', occ: 'Phạm nhân Trại Tạm Giam', per: 'đa nghi', d: 'downtown', x: 20, z: -83, sh: 0xf97316, brv: 0.55, role: 'inmate', wp: 'jail', hi: 'Ở đây 3 ông quản giáo đi tuần gắt lắm, đừng có dại mà gây sự.' }
+        ];
+        const ln = ['Nguyễn','Trần','Lê','Phạm','Hoàng','Huỳnh','Phan','Vũ','Võ','Đặng','Bùi','Đỗ','Hồ','Ngô','Dương','Lý'];
+        const mF = ['Thị','Ngọc','Minh','Thảo','Khánh','Phương','Thanh','Mỹ','Hoài','Bích'];
+        const fF = ['Anh','Linh','Hương','Vy','Nhi','Trang','Hà','Ngân','Trâm','Tâm','Yến','Quỳnh','Châu','Thư','Dung'];
+        const mM = ['Văn','Minh','Hoàng','Quốc','Đức','Thanh','Hữu','Tuấn','Gia','Trung'];
+        const fM = ['Hùng','Dũng','Nam','Khang','Phong','Khoa','Đạt','Long','Cường','Tài','Hải','Sơn','Bình','Kiên','Phúc'];
+        const occs = ['Nhân viên văn phòng','Kỹ sư xây dựng','Thiết kế đồ họa','Sinh viên đại học','Nhiếp ảnh gia','Hướng dẫn viên','Kế toán','Lập trình viên','Tài xế công nghệ','Bác sĩ','Giáo viên','Đầu bếp'];
+        const pers = ['nói nhiều','kín đáo','hài hước','châm biếm','thân thiện','đa nghi','nghiêm túc','nhút nhát','tự tin','lãng mạn'];
+        const shs = [0xef4444,0xf97316,0xeab308,0x22c55e,0x14b8a6,0x0ea5e9,0x6366f1,0xec4899,0xf8fafc,0x334155,0xa855f7];
+        const pts = [0x0f172a,0x1e293b,0x334155,0x3f3f46];
+        const denseDistIds = ['beach','downtown','downtown','shopping','shopping','park','park','stadium','nightlife','residential','luxury','industrial','suburb'];
+        let seed = 987654;
+        const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+        const used = new Set();
+
+        heroes.forEach((h, i) => {
+          used.add(h.nm);
+          this.list.push(this.mk(i, h.nm, h.age, h.g, h.occ, h.per, h.d, h.x, h.z, h.sh, 0x1e293b, h.brv, h.hi, h.role, h.wp, rnd));
+        });
+
+        for (let i = this.list.length; i < 160; i++) {
+          const isF = i % 2 === 0;
+          let nm = '';
+          for (let k = 0; k < 30; k++) {
+            const c = `${ln[Math.floor(rnd() * ln.length)]} ${(isF ? mF : mM)[Math.floor(rnd() * 10)]} ${(isF ? fF : fM)[Math.floor(rnd() * 15)]}`;
+            if (!used.has(c)) { nm = c; used.add(c); break; }
+          }
+          if (!nm) nm = `Nguyễn Công Dân ${i + 1}`;
+          const age = isF ? (20 + Math.floor(rnd() * 17)) : (21 + Math.floor(rnd() * 34));
+          const per = pers[i % pers.length];
+          const occ = occs[Math.floor(rnd() * occs.length)];
+          const distId = denseDistIds[i % denseDistIds.length];
+          const dist = CFG.DISTRICTS.find(x => x.id === distId) || CFG.DISTRICTS[0];
+          let x = dist.x + (rnd() - 0.5) * 56, z = dist.z + (rnd() - 0.5) * 56;
+          if (i < 32) { x = -96 + (rnd() - 0.5) * 44; z = (rnd() - 0.5) * 84; }
+          let role = 'civ', wp = null, sh = shs[Math.floor(rnd() * shs.length)];
+          if (i >= 32 && i < 40) { role = 'football'; wp = 'stadium'; sh = i % 2 ? 0x2563eb : 0xdc2626; x = 140 + (i - 32) * 4.2; z = 165 + (i % 2 ? 5 : -5); }
+          else if (i >= 40 && i < 48) { role = 'jogger'; wp = 'park'; x = 126 + (i - 40) * 6.5; z = -35 + (i % 3) * 30; }
+          const brv = per === 'châm biếm' || per === 'tự tin' ? 0.8 : per === 'nhút nhát' ? 0.2 : 0.35 + rnd() * 0.45;
+          this.list.push(this.mk(i, nm, age, isF ? 'Nữ' : 'Nam', occ, per, dist.id, x, z, sh, pts[i % pts.length], brv, `Chào bạn, tôi là ${nm}, làm ${occ.toLowerCase()} ở ${dist.name}.`, role, wp, rnd));
+        }
+
+        for (let i = 0; i < this.list.length; i++) {
+          const a = this.list[i];
+          a.friends = [this.list[(i + 1) % this.list.length].id, this.list[(i + 7) % this.list.length].id];
+          a.rivals = [this.list[(i + 13) % this.list.length].id];
+        }
+      }
+      mk(idx, fullName, age, gender, occ, per, dist, x, z, shirt, pants, bravery, hi, role, wp, rnd) {
+        const eligibleRom = gender === 'Nữ' && age >= 20 && age <= 36 && role !== 'inmate';
+        const taken = eligibleRom && idx > 0 && rnd() < 0.28;
+        const maxHp = 100 + Math.floor(rnd() * 31);
+        return {
+          id: `npc_${String(idx + 1).padStart(3, '0')}`, fullName, age, gender, occupation: occ, personality: per, homeDistrict: dist,
+          pos: new THREE.Vector3(x, 0, z), workPos: new THREE.Vector3(x, 0, z),
+          app: { shirt, pants, skin: 0xf1c29b, hair: idx % 6 === 0 ? 0x5c3a21 : 0x111827, longHair: gender === 'Nữ', scale: gender === 'Nữ' ? 0.94 : 1.02 },
+          vIdx: idx, voice: { pitch: (gender === 'Nữ' ? 1.12 : 0.88) + ((idx % 5) - 2) * 0.05, rate: 0.96 + (idx % 4) * 0.04 },
+          bravery, hp: maxHp, maxHp, injury: 'Khỏe mạnh', injT: 0, limp: false, dead: false, deadT: 0,
+          rel: { q: 10, t: per === 'châm biếm' || per === 'đa nghi' ? 18 : 34, h: per === 'châm biếm' ? 20 : 0 },
+          rom: {
+            eligible: eligibleRom, taken, openness: per === 'lãng mạn' || per === 'tự tin' ? 0.72 : per === 'nhút nhát' || per === 'đa nghi' ? 0.3 : 0.5,
+            attraction: 0, stage: 'Người lạ', rejections: 0, contactShared: false, busy: rnd() < 0.22
+          },
+          topic: 'general', lastReplies: [], friends: [], rivals: [],
+          socialPartner: null, socialT: 0, socialType: null,
+          mem: [`Làm ${occ} tại Biển Đông.`], chat: [{ role: 'npc', text: hi }],
+          money: 55000 + (idx % 5) * 20000, role, wp, rig: null, ai: 'wander',
+          talkT: 0, gestT: 0, expr: 'neutral', lastAuto: 0, calling: false, kb: new THREE.Vector3(), animT: idx, wDir: new THREE.Vector3(1, 0, 0), wT: 3,
+          vehHitCD: 0, vy: 0, vicRef: null, blockT: 0, dodgeCD: 0
+        };
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. WORLD BUILDER (10 DISTRICTS, PARK, STADIUM, ENTERABLE SHOPS & JAIL)
+    // -------------------------------------------------------------------------
+    class WorldBuilder {
+      constructor(scene, col) {
+        this.scene = scene; this.col = col;
+        this.interactables = []; this.seats = []; this.landmarks = [];
+        this.ball = null; this.fountainDrops = [];
+        this.build();
+      }
+      sign(txt, bg, fg, x, y, z, ry = 0) {
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 110;
+        const c = cv.getContext('2d');
+        c.fillStyle = bg; c.fillRect(0, 0, 512, 110);
+        c.strokeStyle = fg; c.lineWidth = 6; c.strokeRect(4, 4, 504, 102);
+        c.fillStyle = fg; c.font = 'bold 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(txt, 256, 56);
+        const tex = new THREE.CanvasTexture(cv);
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.4), new THREE.MeshBasicMaterial({ map: tex }));
+        m.position.set(x, y, z); m.rotation.y = ry; this.scene.add(m);
+      }
+      buildRoom(b) {
+        const hw = b.w / 2, hd = b.d / 2, h = b.h || 5;
+        const mW = new THREE.MeshStandardMaterial({ color: b.col, roughness: 0.85 });
+        const mF = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+        const fl = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.12, b.d), mF); fl.position.set(b.x, 0.06, b.z); this.scene.add(fl);
+        const rf = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.4, 0.3, b.d + 0.4), mW); rf.position.set(b.x, h, b.z); this.scene.add(rf);
+
+        const wall = (wx, wz, ww, wd) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(ww, h, wd), mW);
+          m.position.set(wx, h / 2, wz); this.scene.add(m);
+          this.col.addBox(wx, wz, ww, wd);
+        };
+        wall(b.x + hw, b.z, 0.4, b.d);
+        wall(b.x, b.z - hd, b.w, 0.4);
+        wall(b.x, b.z + hd, b.w, 0.4);
+        // Front wall (west side) with wide open doorway
+        wall(b.x - hw, b.z - hd / 2 - 1.5, 0.4, hd - 3);
+        wall(b.x - hw, b.z + hd / 2 + 1.5, 0.4, hd - 3);
+
+        this.sign(b.name, b.sBg, '#ffffff', b.x - hw - 0.25, h - 0.6, b.z, -Math.PI / 2);
+        this.landmarks.push({ x: b.x, z: b.z, col: '#facc15', name: b.name });
+
+        if (b.id === 'pho' || b.id === 'cafe') {
+          const cnt = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 5.2), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+          cnt.position.set(b.x + 2.5, 0.5, b.z); this.scene.add(cnt);
+          this.col.addBox(b.x + 2.5, b.z, 1.4, 5.2);
+          this.interactables.push({ id: b.id, type: 'svc', vid: b.id, label: `Gọi món: ${b.name} (E)`, pos: new THREE.Vector3(b.x + 0.6, 0, b.z), r: 3.0 });
+          const tPos = new THREE.Vector3(b.x - 1.8, 0, b.z + 2.4);
+          const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 1.4), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+          tbl.position.set(tPos.x, 0.38, tPos.z); this.scene.add(tbl);
+          this.col.addBox(tPos.x, tPos.z, 1.4, 1.4);
+          const chr = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.48, 0.65), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+          chr.position.set(tPos.x - 1.05, 0.24, tPos.z); this.scene.add(chr);
+          this.seats.push({ id: b.id + '_s', vid: b.id, pos: new THREE.Vector3(tPos.x - 1.05, 0, tPos.z), tablePos: new THREE.Vector3(tPos.x, 0.78, tPos.z), rotY: Math.PI / 2 });
+        } else if (b.id === 'shop') {
+          const cnt = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 4.8), new THREE.MeshStandardMaterial({ color: 0x0369a1 }));
+          cnt.position.set(b.x + 2.5, 0.5, b.z); this.scene.add(cnt);
+          this.col.addBox(b.x + 2.5, b.z, 1.4, 4.8);
+          this.interactables.push({ id: 'shop', type: 'svc', vid: 'shop', label: 'Mua đồ: Tạp Hóa Cô Ba (E)', pos: new THREE.Vector3(b.x + 0.6, 0, b.z), r: 3.0 });
+        } else if (b.id === 'jail') {
+          this.interactables.push({ id: 'j_bed', type: 'j_sleep', label: 'Nghỉ ngơi (-15s án) (E)', pos: new THREE.Vector3(b.x - 4, 0, b.z - 5), r: 2.5 });
+          this.interactables.push({ id: 'j_eat', type: 'j_eat', label: 'Ăn cơm trại (+Máu) (E)', pos: new THREE.Vector3(b.x + 1.5, 0, b.z - 5), r: 2.5 });
+          this.interactables.push({ id: 'j_esc', type: 'j_esc', label: 'Cạy lưới thông gió (0/3) (E)', pos: new THREE.Vector3(b.x + hw - 1.6, 0, b.z - 6.5), r: 2.5 });
+        }
+      }
+      build() {
+        // Ground, Beach Sand & Ocean
+        const gnd = new THREE.Mesh(new THREE.PlaneGeometry(520, 560), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95 }));
+        gnd.rotation.x = -Math.PI / 2; gnd.position.set(60, 0, 0); this.scene.add(gnd);
+        const sand = new THREE.Mesh(new THREE.PlaneGeometry(46, 560), new THREE.MeshStandardMaterial({ color: 0xe7c888, roughness: 0.95 }));
+        sand.rotation.x = -Math.PI / 2; sand.position.set(-125, 0.02, 0); this.scene.add(sand);
+        const sea = new THREE.Mesh(new THREE.PlaneGeometry(160, 560), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.2 }));
+        sea.rotation.x = -Math.PI / 2; sea.position.set(-225, -0.05, 0); this.scene.add(sea);
+
+        // Main Roads
+        const mRd = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+        const mkRd = (x, z, w, d) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mRd); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.04, z); this.scene.add(m); };
+        mkRd(-96, 0, 14, 520); mkRd(0, 0, 16, 520); mkRd(95, 0, 14, 520);
+        mkRd(60, 0, 440, 14); mkRd(60, 120, 440, 14); mkRd(60, -120, 440, 14);
+
+        // Enterable Interiors (Beachfront + Playable Jail)
+        this.buildRoom({ id: 'pho', name: 'PHỞ BẮC 24H', x: -78, z: -36, w: 12, d: 12, col: 0x991b1b, sBg: '#7f1d1d' });
+        this.buildRoom({ id: 'cafe', name: 'CÀ PHÊ SÓNG BIỂN', x: -78, z: -12, w: 12, d: 12, col: 0x0f766e, sBg: '#115e59' });
+        this.buildRoom({ id: 'shop', name: 'TẠP HÓA CÔ BA', x: -78, z: 16, w: 12, d: 12, col: 0x0369a1, sBg: '#0c4a6e' });
+        this.buildRoom({ id: 'jail', name: 'TRẠI TẠM GIAM BIỂN ĐÔNG', x: 24, z: -78, w: 18, d: 18, col: 0x475569, sBg: '#1e293b' });
+
+        // Công Viên Trung Tâm
+        const pk = new THREE.Mesh(new THREE.PlaneGeometry(76, 94), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.95 }));
+        pk.rotation.x = -Math.PI / 2; pk.position.set(145, 0.05, 0); this.scene.add(pk);
+        const fnt = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 5, 0.9, 16), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+        fnt.position.set(145, 0.45, 0); this.scene.add(fnt); this.col.addBox(145, 0, 9.5, 9.5);
+        const wat = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 0.95, 16), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        wat.position.set(145, 0.5, 0); this.scene.add(wat);
+        this.sign('CÔNG VIÊN TRUNG TÂM', '#14532d', '#86efac', 112, 3.5, 0, -Math.PI / 2);
+
+        // Sân Vận Động Biển Đông (Enterable!)
+        const pitch = new THREE.Mesh(new THREE.PlaneGeometry(52, 34), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.9 }));
+        pitch.rotation.x = -Math.PI / 2; pitch.position.set(155, 0.06, 165); this.scene.add(pitch);
+        const stM = new THREE.MeshStandardMaterial({ color: 0x475569 });
+        const addSt = (x, z, w, d, h) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stM); m.position.set(x, h / 2, z); this.scene.add(m); this.col.addBox(x, z, w, d); };
+        addSt(155, 143, 62, 6, 7); addSt(155, 187, 62, 6, 7); addSt(186, 165, 6, 48, 7);
+        addSt(124, 151, 6, 16, 7); addSt(124, 179, 6, 16, 7); // Open entrance gate at z=165
+        this.sign('SÂN VẬN ĐỘNG BIỂN ĐÔNG', '#0f766e', '#5eead4', 120.5, 5.2, 165, -Math.PI / 2);
+        this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        this.ball.position.set(155, 0.35, 165); this.scene.add(this.ball);
+        this.landmarks.push({ x: 155, z: 165, col: '#2dd4bf', name: 'Sân Vận Động' });
+
+        // City Skyline Buildings across districts
+        const bCols = [0x475569, 0x334155, 0x1e3a8a, 0x0f766e, 0x7c2d12, 0x6b21a8, 0x3f6212];
+        const bPos = [
+          [-35,-45,18,16,22], [-35,45,18,16,18], [32,-25,18,18,26], [32,45,20,16,20],
+          [-45,155,16,16,16], [35,155,18,16,14], [-110,165,16,16,15], [-110,-155,14,14,9],
+          [145,-150,16,14,11], [235,55,26,20,12], [15,-185,14,14,8]
+        ];
+        bPos.forEach((b, i) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(b[2], b[4], b[3]), new THREE.MeshStandardMaterial({ color: bCols[i % bCols.length], roughness: 0.85 }));
+          m.position.set(b[0], b[4] / 2, b[1]); this.scene.add(m); this.col.addBox(b[0], b[1], b[2], b[3]);
+        });
+
+        // Trees around park & beach
+        const trM = new THREE.MeshStandardMaterial({ color: 0x78350f }), lfM = new THREE.MeshStandardMaterial({ color: 0x15803d });
+        const tPts = [[-112,-50],[-112,-18],[-112,22],[-112,55],[122,-28],[122,28],[168,-28],[168,28],[145,-36],[145,36]];
+        tPts.forEach(([x, z]) => {
+          const g = new THREE.Group(); g.position.set(x, 0, z);
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.8, 6), trM); tr.position.y = 1.4; g.add(tr);
+          const lf = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.2, 7), lfM); lf.position.y = 3.8; g.add(lf);
+          this.scene.add(g); this.col.addBox(x, z, 0.8, 0.8);
+        });
+      }
+      districtAt(x, z) {
+        let best = CFG.DISTRICTS[0], bd = 1e9;
+        for (const d of CFG.DISTRICTS) { const dd = (x - d.x) ** 2 + (z - d.z) ** 2; if (dd < bd) { bd = dd; best = d; } }
+        return best.name;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. VEHICLE SYSTEM (7 TYPES, THEFT, SOLID OBB SUB-STEPPED COLLISION)
+    // -------------------------------------------------------------------------
+    class VehicleSys {
+      constructor(scene, col, audio, ui) {
+        this.scene = scene; this.col = col; this.audio = audio; this.ui = ui;
+        this.list = []; this.lock = null;
+        const defs = [
+          { tp: 'sedan', x: -89, z: -22, rot: 0, locked: false },
+          { tp: 'sport', x: -89, z: 6, rot: 0, locked: true },
+          { tp: 'moto', x: -89, z: -4, rot: 0, locked: false },
+          { tp: 'suv', x: -89, z: 26, rot: 0, locked: true },
+          { tp: 'taxi', x: -99, z: -40, rot: 0, traf: true, dir: 1 },
+          { tp: 'van', x: -93, z: 50, rot: Math.PI, traf: true, dir: -1 },
+          { tp: 'truck', x: 4, z: -60, rot: 0, traf: true, dir: 1 },
+          { tp: 'sedan', x: -4, z: 70, rot: Math.PI, traf: true, dir: -1 }
+        ];
+        defs.forEach((d, i) => this.list.push(this.mk(d, i)));
+      }
+      mk(d, idx) {
+        const sp = CFG.VEHICLES.find(v => v.id === d.tp) || CFG.VEHICLES[0];
+        const root = new THREE.Group(); root.position.set(d.x, 0, d.z); root.rotation.y = d.rot || 0;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(sp.halfW * 2, sp.h * 0.55, sp.halfL * 2), new THREE.MeshStandardMaterial({ color: sp.col, roughness: 0.45, metalness: 0.25 }));
+        body.position.y = sp.h * 0.42; root.add(body);
+        if (sp.id !== 'moto') {
+          const cab = new THREE.Mesh(new THREE.BoxGeometry(sp.halfW * 1.7, sp.h * 0.45, sp.halfL * 1.05), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 }));
+          cab.position.set(0, sp.h * 0.85, -0.15); root.add(cab);
+        }
+        const hlm = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(sp.halfW * 1.5, 0.2, 0.1), hlm);
+        hl.position.set(0, sp.h * 0.45, sp.halfL + 0.02); root.add(hl);
+        this.scene.add(root);
+        return { id: `v_${idx}`, sp, root, hlm, halfW: sp.halfW, halfL: sp.halfL, speed: 0, steerAngle: 0, gear: 'P', fuel: 100, traf: !!d.traf, occ: !!d.traf, dir: d.dir || 1, locked: !!d.locked, alarmT: 0 };
+      }
+      nearest(pos, max = 4.3) {
+        let best = null, bd = max;
+        for (const v of this.list) { const d = v.root.position.distanceTo(pos); if (d < bd) { bd = d; best = v; } }
+        return best;
+      }
+      enter(v, p, npcs, crime, inv) {
+        if (v.occ) {
+          v.occ = false; v.traf = false; v.speed = 0;
+          npcs.spawnPulledDriver(v);
+          this.ui.toast('Bạn đã kéo tài xế ra khỏi xe!', 'warn');
+          crime.report({ type: 'carjack', sev: 2, chg: 'Cướp xe có người lái', pos: v.root.position.clone(), loud: true }, npcs, p);
+          this.finishEnter(v, p);
+        } else if (v.locked) {
+          const dur = inv.lockpick > 0 ? 1.5 : 3.0;
+          this.lock = { v, t: 0, dur };
+          v.alarmT = 5.0;
+          this.audio.sfxSiren();
+          document.getElementById('prog-wrap').classList.add('show');
+          crime.report({ type: 'theft', sev: 1, chg: 'Phá khóa trộm xe', pos: v.root.position.clone(), loud: true }, npcs, p);
+        } else {
+          this.finishEnter(v, p);
+        }
+      }
+      finishEnter(v, p) {
+        v.locked = false; p.veh = v; p.state = 'DRIVING'; p.rig.root.visible = false;
+        p.vCtrl = { left: false, right: false, gas: false, brake: false, hb: false };
+      }
+      exit(p) {
+        if (!p.veh) return;
+        const v = p.veh; v.speed = 0; v.gear = 'P';
+        const out = new THREE.Vector3(-(v.halfW + 1.0), 0, 0).applyMatrix4(v.root.matrixWorld);
+        p.pos.set(out.x, 0, out.z); p.veh = null; p.state = 'ON_FOOT'; p.rig.root.visible = true;
+      }
+      handleVehicleCharCollisions(v, p, npcs, crime, isPlayerDriving) {
+        const absSpd = Math.abs(v.speed);
+        const c = Math.cos(v.root.rotation.y), s = Math.sin(v.root.rotation.y);
+        const fwdX = s * (v.speed >= 0 ? 1 : -1), fwdZ = c * (v.speed >= 0 ? 1 : -1);
+        const latX = c, latZ = -s;
+
+        // NPC collisions
+        for (let i = 0; i < npcs.active.length; i++) {
+          const n = npcs.active[i]; if (n.dead) continue;
+          const dx = n.pos.x - v.root.position.x, dz = n.pos.z - v.root.position.z;
+          const lx = dx * c - dz * s, lz = dx * s + dz * c;
+          const limX = v.halfW + 0.45, limZ = v.halfL + 0.45;
+          if (Math.abs(lx) < limX && Math.abs(lz) < limZ) {
+            const side = lx >= 0 ? 1 : -1;
+            const pushOut = (limX - Math.abs(lx)) + 0.35;
+            n.pos.x += latX * side * pushOut; n.pos.z += latZ * side * pushOut;
+            if (absSpd < 1.8 || n.vehHitCD > 0) continue;
+            n.vehHitCD = 0.65;
+            if (absSpd < 6.0) {
+              const dmg = Math.round(10 + absSpd * 1.8);
+              n.hp = Math.max(0, n.hp - dmg);
+              this.ui.dmg(n.pos, `-${dmg}`, false);
+              this.audio.sfxCarHit(false);
+              n.kb.set((fwdX * 0.6 + latX * side * 0.8) * 5.2, 0, (fwdZ * 0.6 + latZ * side * 0.8) * 5.2);
+              n.injury = 'Choáng'; n.injT = 1.4; n.ai = 'flee';
+              const line = 'Mù à, đâm vào người ta rồi!';
+              this.audio.speakNPC(n, line, 'angry'); this.ui.bubble(n.pos, line);
+              if (isPlayerDriving && absSpd >= 3.0) crime.report({ type: 'veh_assault', sev: 1, chg: 'Đâm xe gây thương tích', pos: n.pos.clone(), loud: true, vic: n }, npcs, p);
+            } else {
+              const dmg = Math.min(95, Math.max(25, Math.round(absSpd * 5.2)));
+              n.hp = Math.max(0, n.hp - dmg);
+              this.ui.dmg(n.pos, `-${dmg}`, absSpd >= 12);
+              this.audio.sfxCarHit(true);
+              v.speed *= 0.78;
+              if (isPlayerDriving) p.camShake = Math.min(0.45, 0.14 + absSpd * 0.016);
+              const launch = Math.min(17.5, absSpd * 0.92 + 4.2);
+              n.kb.set((fwdX * 0.78 + latX * side * 0.72) * launch, 0, (fwdZ * 0.78 + latZ * side * 0.72) * launch);
+              n.vy = Math.min(8.2, 3.2 + absSpd * 0.28); n.pos.y = Math.max(n.pos.y, 0.28);
+              if (n.hp <= 0) npcs.markDead(n);
+              else { n.injury = 'Gục ngã'; n.injT = 3.5; n.limp = true; n.ai = 'flee'; }
+              if (isPlayerDriving) crime.report({ type: 'veh_assault', sev: 2, chg: 'Đâm xe gây thương tích nghiêm trọng', pos: n.pos.clone(), loud: true, vic: n }, npcs, p);
+            }
+          }
+        }
+        // On-foot player vs traffic vehicle
+        if (!isPlayerDriving && p.state === 'ON_FOOT') {
+          const dx = p.pos.x - v.root.position.x, dz = p.pos.z - v.root.position.z;
+          const lx = dx * c - dz * s, lz = dx * s + dz * c;
+          const limX = v.halfW + 0.45, limZ = v.halfL + 0.45;
+          if (Math.abs(lx) < limX && Math.abs(lz) < limZ) {
+            const side = lx >= 0 ? 1 : -1;
+            p.pos.x += latX * side * (limX - Math.abs(lx) + 0.3);
+            p.pos.z += latZ * side * (limX - Math.abs(lx) + 0.3);
+            if (absSpd >= 2.2 && p.vehHitCD <= 0) {
+              p.vehHitCD = 0.75; p.hp = Math.max(10, p.hp - Math.round(absSpd * 2.2));
+              this.ui.dmg(p.pos, `-${Math.round(absSpd * 2.2)}`, true);
+              this.audio.sfxCarHit(false);
+            }
+          }
+        }
+      }
+      update(dt, p, npcs, crime, dlgOpen) {
+        if (this.lock) {
+          this.lock.t += dt;
+          document.getElementById('prog-fill').style.width = Math.min(100, (this.lock.t / this.lock.dur) * 100) + '%';
+          if (this.lock.t >= this.lock.dur) {
+            const v = this.lock.v; this.lock = null;
+            document.getElementById('prog-wrap').classList.remove('show');
+            this.finishEnter(v, p);
+          }
+        }
+        for (const v of this.list) {
+          if (v.alarmT > 0) { v.alarmT -= dt; v.hlm.color.setHex(Math.floor(v.alarmT * 8) % 2 ? 0xef4444 : 0xfef08a); }
+          else v.hlm.color.setHex(0xfef08a);
+
+          if (p.state === 'DRIVING' && p.veh === v) {
+            const vc = p.vCtrl;
+            let gas = vc.gas || (!dlgOpen && (p.keys.KeyW || p.keys.ArrowUp)) ? 1 : 0;
+            let brakeRev = vc.brake || (!dlgOpen && (p.keys.KeyS || p.keys.ArrowDown)) ? 1 : 0;
+            let handbrake = vc.hb || (!dlgOpen && p.keys.Space) ? 1 : 0;
+            let steerIn = (vc.left || (!dlgOpen && (p.keys.KeyA || p.keys.ArrowLeft)) ? 1 : 0)
+                        - (vc.right || (!dlgOpen && (p.keys.KeyD || p.keys.ArrowRight)) ? 1 : 0);
+            if (v.fuel <= 0) gas = 0;
+            v.steerAngle += (steerIn - v.steerAngle) * Math.min(1, dt * 8.5);
+            if (handbrake) v.speed *= Math.max(0, 1 - dt * 8.5);
+            else if (gas > 0) { v.speed += v.sp.acc * dt; v.fuel = Math.max(0, v.fuel - dt * 0.25); }
+            else if (brakeRev > 0) {
+              if (v.speed > 0.45) v.speed = Math.max(0, v.speed - v.sp.acc * 1.9 * dt);
+              else { v.speed = Math.max(-6.5, v.speed - v.sp.acc * 0.72 * dt); v.fuel = Math.max(0, v.fuel - dt * 0.12); }
+            } else { v.speed *= Math.max(0, 1 - dt * 2.6); if (Math.abs(v.speed) < 0.08) v.speed = 0; }
+            v.speed = Math.max(-6.5, Math.min(v.sp.spd, v.speed));
+            v.gear = Math.abs(v.speed) < 0.15 ? 'P' : (v.speed < 0 ? 'R' : 'D');
+            if (Math.abs(v.speed) > 0.25) {
+              const tf = Math.min(1, Math.abs(v.speed) / 4.0) * (handbrake ? 1.45 : 1.0);
+              v.root.rotation.y += v.steerAngle * (v.speed >= 0 ? 1 : -1) * 2.15 * tf * dt;
+            }
+            const dx = Math.sin(v.root.rotation.y) * v.speed * dt, dz = Math.cos(v.root.rotation.y) * v.speed * dt;
+            const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.45));
+            for (let s = 0; s < steps; s++) {
+              if (!this.col.blocked(v.root.position.x + dx / steps, v.root.position.z + dz / steps, v.halfW, this.list, v)) {
+                v.root.position.x += dx / steps; v.root.position.z += dz / steps;
+              } else { v.speed *= -0.25; break; }
+              this.handleVehicleCharCollisions(v, p, npcs, crime, true);
+            }
+            p.pos.copy(v.root.position);
+          } else if (v.traf) {
+            v.speed = 6.2;
+            const dz = v.dir * v.speed * dt;
+            const steps = Math.max(1, Math.ceil(Math.abs(dz) / 0.45));
+            for (let s = 0; s < steps; s++) {
+              v.root.position.z += dz / steps;
+              if (v.root.position.z > 200) v.root.position.z = -200;
+              if (v.root.position.z < -200) v.root.position.z = 200;
+              this.handleVehicleCharCollisions(v, p, npcs, crime, false);
+            }
+          }
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. BALANCED WITNESSES, POLICE PURSUIT & STRICTLY GUARDED JAIL
+    // -------------------------------------------------------------------------
+    class CrimeSys {
+      constructor(scene, col, audio, ui) {
+        this.scene = scene; this.col = col; this.audio = audio; this.ui = ui;
+        this.wanted = 0; this.charges = new Set(); this.officers = []; this.pSt = 'Tuần tra';
+        this.crimePos = new THREE.Vector3(); this.unseenT = 0; this.pend = []; this.shoutT = 0;
+        this.lastDispatch = -30; this.inJail = false; this.sent = 0; this.ventStage = 0; this.announceT = 18;
+        this.scheds = ['Giờ ăn cơm', 'Giờ sinh hoạt sân tập', 'Giờ nghỉ ngơi'];
+        this.jailGuards = [];
+        this.initJailGuards();
+      }
+      initJailGuards() {
+        const routes = [
+          [new THREE.Vector3(19, 0, -74), new THREE.Vector3(29, 0, -74)],
+          [new THREE.Vector3(31, 0, -76), new THREE.Vector3(31, 0, -83)],
+          [new THREE.Vector3(18, 0, -82), new THREE.Vector3(26, 0, -80)]
+        ];
+        routes.forEach((pts, idx) => {
+          const rig = makeRig({ shirt: 0x1e3a8a, pants: 0x0f172a, skin: 0xe8b994, hair: 0x111111 });
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.08, 0.32), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+          cap.position.set(0, 0.35, 0.03); rig.headG.add(cap);
+          rig.root.position.copy(pts[0]); this.scene.add(rig.root);
+          this.jailGuards.push({ id: idx, rig, pos: rig.root.position, pts, wp: 1, t: 0, alertCD: 0 });
+        });
+      }
+      isGuardWatching(pos, distMax = 7.2) {
+        for (const g of this.jailGuards) {
+          const d = g.pos.distanceTo(pos);
+          if (d < distMax) {
+            const toP = new THREE.Vector3().subVectors(pos, g.pos).setY(0).normalize();
+            const fwd = new THREE.Vector3(Math.sin(g.rig.root.rotation.y), 0, Math.cos(g.rig.root.rotation.y));
+            if (d < 3.4 || fwd.dot(toP) > 0.35) return g;
+          }
+        }
+        return null;
+      }
+      catchInJail(p, reason) {
+        this.sent += 15; this.ventStage = Math.max(0, this.ventStage - 1); p.pos.set(24, 0, -84);
+        this.audio.sfxSiren(); this.audio.speakPolice(reason + ' Cộng thêm 15 giây tạm giam!');
+        this.ui.toast(reason + ' (+15s án)', 'danger');
+      }
+      report(ev, npcSim) {
+        if (this.inJail) return;
+        const now = performance.now() * 0.001;
+        if (this.officers.find(o => o.pos.distanceTo(ev.pos) < (ev.loud ? 34 : 22))) { this.escalate(ev.sev, ev.chg, ev.pos, true); return; }
+        const wits = npcSim.active.filter(n => !n.dead && (!ev.vic || n.id !== ev.vic.id) && n.injury !== 'Gục ngã' && !n.calling && n.pos.distanceTo(ev.pos) < (ev.loud ? 30 : 20));
+        if (!wits.length) return;
+        const isMinor = ev.type === 'harass' || (ev.type === 'assault' && ev.sev <= 1 && wits.length <= 1);
+        if (isMinor && Math.random() > 0.38) { wits[0].ai = 'flee'; this.ui.bubble(wits[0].pos, 'Thôi tránh xa cho lành...'); return; }
+        if (now - this.lastDispatch < 28 && this.wanted > 0 && ev.sev <= 1) return;
+
+        const w = wits[0];
+        w.calling = true; w.ai = 'report'; if (w.rig && w.rig.phone) w.rig.phone.visible = true;
+        const txt = ev.type === 'homicide' ? 'Alo 113! Có người bị đánh bất tỉnh ngoài đường!' : 'Alo 113! Có kẻ đang gây án ở Biển Đông!';
+        this.audio.speakNPC(w, txt, 'fear'); this.ui.bubble(w.pos, '📞 Đang báo CA');
+        this.pend.push({ w, d: 3.5 + Math.random() * 2.0, sev: ev.sev, chg: ev.chg, pos: ev.pos.clone() });
+        this.setPill('📞 Nhân chứng đang gọi báo Công An...', false);
+      }
+      escalate(sev, chg, pos, seen) {
+        if (this.inJail) return;
+        const now = performance.now() * 0.001;
+        this.charges.add(chg);
+        const prev = this.wanted;
+        this.wanted = Math.min(5, Math.max(1, this.wanted + sev));
+        this.crimePos.copy(pos); this.unseenT = 0; this.ui.setWanted(this.wanted);
+        const maxOff = this.wanted <= 2 ? Math.min(2, this.wanted) : Math.min(4, this.wanted - 1);
+        if (this.officers.length < maxOff && (this.officers.length === 0 || now - this.lastDispatch >= 28)) {
+          this.lastDispatch = now;
+          const rig = makeRig({ shirt: 0x1d4ed8, pants: 0x0f172a, skin: 0xe8b994, hair: 0x111111 });
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.08, 0.32), new THREE.MeshStandardMaterial({ color: 0x1e3a8a }));
+          cap.position.set(0, 0.35, 0.03); rig.headG.add(cap);
+          const a = Math.random() * Math.PI * 2, dist = 65 + Math.random() * 30;
+          rig.root.position.set(Math.max(-145, Math.min(270, pos.x + Math.cos(a) * dist)), 0, Math.max(-235, Math.min(235, pos.z + Math.sin(a) * dist)));
+          this.scene.add(rig.root);
+          this.officers.push({ rig, pos: rig.root.position, t: 0, catchT: 0 });
+          this.pSt = 'Điều động'; this.setPill('🚔 Công An đang điều động tới hiện trường', true);
+        } else if (seen) this.pSt = 'Truy đuổi';
+        if (this.wanted > prev) this.audio.sfxSiren();
+      }
+      setPill(txt, danger) {
+        const el = document.getElementById('police-pill'); if (!el) return;
+        if (!txt) { el.classList.remove('show', 'danger'); return; }
+        el.textContent = txt; el.classList.add('show'); el.classList.toggle('danger', !!danger);
+      }
+      clearOfficers() { this.officers.forEach(o => this.scene.remove(o.rig.root)); this.officers = []; }
+      arrest(p, game) {
+        if (this.inJail) return;
+        const fine = Math.min(game.cash, 100000 * Math.max(1, this.wanted)); game.cash -= fine;
+        if (p.veh) { p.veh = null; p.rig.root.visible = true; document.getElementById('hud').classList.remove('driving'); }
+        p.state = 'IN_JAIL';
+        document.getElementById('arr-chg').textContent = 'Tội danh: ' + (Array.from(this.charges).join(', ') || 'Gây rối trật tự');
+        document.getElementById('arr-pen').textContent = `Tiền phạt: ${fmtVND(fine)} • Án tạm giam: 50 giây. Trong trại có 3 Quản giáo tuần tra — tránh tầm nhìn nếu muốn cạy lưới thông gió vượt ngục.`;
+        document.getElementById('arrest-modal').classList.add('open');
+        this.wanted = 0; this.charges.clear(); this.pend = []; this.setPill(''); this.ui.setWanted(0); this.clearOfficers();
+      }
+      enterJail(p) {
+        document.getElementById('arrest-modal').classList.remove('open');
+        this.inJail = true; this.sent = 50; this.ventStage = 0; p.state = 'ON_FOOT'; p.pos.set(24, 0, -84);
+        document.getElementById('jail-bar').classList.add('show');
+        this.ui.toast('Bạn đang ở Trại Tạm Giam Biển Đông. Cổng trại đã khóa chặt!', 'warn');
+      }
+      release(p, esc) {
+        this.inJail = false; this.sent = 0; this.ventStage = 0; document.getElementById('jail-bar').classList.remove('show');
+        p.pos.set(11, 0, -78);
+        if (esc) { this.escalate(3, 'Vượt ngục khỏi Trại Tạm Giam', p.pos, true); this.ui.toast('Vượt ngục thành công! Truy nã 3 sao!', 'danger'); }
+        else this.ui.toast('Bạn đã mãn hạn tạm giam và được trả tự do!', 'info');
+      }
+      update(dt, p, vehs, game) {
+        for (let i = this.pend.length - 1; i >= 0; i--) {
+          const r = this.pend[i];
+          if (r.w.dead || r.w.injury === 'Gục ngã') { r.w.calling = false; if (r.w.rig && r.w.rig.phone) r.w.rig.phone.visible = false; this.pend.splice(i, 1); continue; }
+          r.d -= dt;
+          if (r.d <= 0) {
+            r.w.calling = false; r.w.ai = 'flee'; if (r.w.rig && r.w.rig.phone) r.w.rig.phone.visible = false;
+            this.escalate(r.sev, r.chg, r.pos, p.pos.distanceTo(r.pos) < 26); this.pend.splice(i, 1);
+          }
+        }
+        for (const g of this.jailGuards) {
+          const tg = g.pts[g.wp], dir = new THREE.Vector3().subVectors(tg, g.pos).setY(0);
+          if (dir.length() < 0.4) g.wp = (g.wp + 1) % g.pts.length;
+          else {
+            dir.normalize(); g.pos.addScaledVector(dir, 1.85 * dt); g.rig.root.rotation.y = Math.atan2(dir.x, dir.z);
+            g.t += dt * 5.2; const sw = Math.sin(g.t) * 0.42; g.rig.lL.hip.rotation.x = sw; g.rig.rL.hip.rotation.x = -sw;
+          }
+          if (g.alertCD > 0) g.alertCD -= dt;
+        }
+        if (this.inJail) {
+          this.sent = Math.max(0, this.sent - dt);
+          const sched = this.scheds[Math.floor(this.sent / 17) % 3];
+          document.getElementById('jail-txt').textContent = `TRẠI TẠM GIAM • Còn ${Math.ceil(this.sent)}s • ${sched} • Lưới: ${this.ventStage}/3`;
+          if (p.pos.x < 15.2) { p.pos.x = 15.4; this.ui.toast('Cổng Trại Tạm Giam đã khóa chặt!', 'warn'); }
+          if (p.pos.z > -70.5) p.pos.z = -70.7;
+          if (p.pos.x < 17.5 && p.pos.z > -77) {
+            const g = this.isGuardWatching(p.pos, 8.0);
+            if (g && g.alertCD <= 0) { g.alertCD = 4.0; this.catchInJail(p, 'Cán bộ phát hiện bạn xâm nhập khu vực cấm gần cổng!'); }
+          }
+          this.announceT -= dt;
+          if (this.announceT <= 0) { this.announceT = 22; this.ui.toast(`📢 Loa Trại Giam: Đang trong ${sched}.`, 'info'); }
+          if (this.sent <= 0) this.release(p, false);
+          return;
+        }
+        document.getElementById('btn-surr').classList.toggle('show', this.wanted > 0);
+        if (!this.wanted || !this.officers.length) { if (!this.pend.length) this.setPill(''); return; }
+
+        let anySeeing = false;
+        for (const pol of this.officers) {
+          const d = pol.pos.distanceTo(p.pos);
+          if (d < 26) {
+            anySeeing = true;
+            if (this.pSt !== 'Truy đuổi') {
+              this.pSt = 'Truy đuổi';
+              if (performance.now() - this.shoutT > 9000) { this.shoutT = performance.now(); this.audio.sfxSiren(); this.audio.speakPolice('Đứng lại! Công an đây! Giơ tay lên!'); }
+            }
+            this.crimePos.copy(p.pos); this.unseenT = 0; this.setPill('🚨 Công An đang truy đuổi bạn!', true);
+          }
+          const tg = d < 26 ? p.pos : this.crimePos;
+          if (pol.pos.distanceTo(tg) > 1.6) {
+            const dir = new THREE.Vector3().subVectors(tg, pol.pos).setY(0).normalize(), spd = this.pSt === 'Truy đuổi' ? 4.9 : 3.8;
+            this.col.move(pol.pos, dir.x * spd * dt, dir.z * spd * dt, 0.42, vehs);
+            pol.rig.root.rotation.y = Math.atan2(dir.x, dir.z);
+            pol.t += dt * 8.5; const sw = Math.sin(pol.t) * 0.56; pol.rig.lL.hip.rotation.x = sw; pol.rig.rL.hip.rotation.x = -sw;
+          }
+          if (d < 2.2 && !p.veh) { pol.catchT += dt; if (pol.catchT > 1.5) { this.arrest(p, game); return; } }
+          else pol.catchT = Math.max(0, pol.catchT - dt);
+        }
+        if (!anySeeing) {
+          if (this.pSt === 'Truy đuổi') { this.pSt = 'Truy tìm'; this.setPill('🔍 Công An đang truy tìm bạn...', false); }
+          this.unseenT += dt;
+          if (this.unseenT >= 20) {
+            this.unseenT = 0; this.wanted = Math.max(0, this.wanted - 1); this.ui.setWanted(this.wanted);
+            if (this.wanted === 0) { this.charges.clear(); this.setPill(''); this.ui.toast('Bạn đã cắt đuôi Công An thành công!', 'info'); this.clearOfficers(); }
+          }
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. NPC SIMULATOR (160 LOD POOL, SOCIAL PAIRS, DEFENSE, PERSISTENT BODIES)
+    // -------------------------------------------------------------------------
+    class NPCSim {
+      constructor(scene, db, col, crime, audio, ui, highGfx) {
+        this.scene = scene; this.db = db; this.col = col; this.crime = crime; this.audio = audio; this.ui = ui;
+        this.active = []; this.deadBodies = []; this.autoCD = 18;
+        this.poolLimit = highGfx ? 42 : 30; this.socialTimer = 2.0;
+      }
+      setHigh(high) { this.poolLimit = high ? 42 : 30; }
+      syncPool(pPos) {
+        const alive = this.db.list.filter(n => !n.dead).sort((a, b) => a.pos.distanceToSquared(pPos) - b.pos.distanceToSquared(pPos));
+        const keep = new Set(alive.slice(0, this.poolLimit));
+        for (const b of this.deadBodies) keep.add(b);
+        for (const r of this.db.list) { if (r.rig && !keep.has(r)) { this.scene.remove(r.rig.root); r.rig = null; } }
+        this.active = [];
+        for (const r of keep) {
+          if (!r.rig) { r.rig = makeRig(r.app); r.rig.root.position.copy(r.pos); this.scene.add(r.rig.root); }
+          this.active.push(r);
+        }
+      }
+      markDead(n) {
+        if (n.dead) return;
+        n.dead = true; n.deadT = 0; n.hp = 0; n.injury = 'Bất tỉnh'; n.ai = 'dead'; n.calling = false;
+        if (n.rig && n.rig.phone) n.rig.phone.visible = false;
+        if (!this.deadBodies.includes(n)) this.deadBodies.push(n);
+        while (this.deadBodies.length > 15) {
+          const old = this.deadBodies.shift();
+          if (old && old.rig) { this.scene.remove(old.rig.root); old.rig = null; }
+        }
+      }
+      hit(n, from, zone, dmg, heavy, p) {
+        if (n.dead) return;
+        if (n.injury === 'Khỏe mạnh' && n.dodgeCD <= 0 && n.bravery > 0.45 && Math.random() < 0.16) {
+          n.dodgeCD = 2.6;
+          const side = new THREE.Vector3().subVectors(n.pos, from).setY(0).normalize();
+          this.col.move(n.pos, -side.z * 1.15, side.x * 1.15, 0.4, null);
+          this.ui.dmg(n.pos, 'NÉ ĐÒN', false); this.ui.bubble(n.pos, 'Hụt rồi nhé!'); return;
+        }
+        let finalDmg = dmg;
+        if (n.injury === 'Khỏe mạnh' && n.bravery > 0.4 && Math.random() < 0.24) {
+          finalDmg = Math.max(3, Math.round(dmg * 0.4)); n.blockT = 0.65;
+          this.ui.dmg(n.pos, `ĐỠ -${finalDmg}`, false);
+        } else this.ui.dmg(n.pos, `-${finalDmg}`, zone === 'head');
+        n.hp = Math.max(0, n.hp - finalDmg); this.audio.sfxHit(zone === 'head');
+        n.kb.subVectors(n.pos, from).setY(0).normalize().multiplyScalar(heavy || zone === 'head' ? 3.2 : 1.9);
+        if (zone === 'leg') n.limp = true;
+        if (n.hp <= 0) {
+          this.markDead(n);
+          this.audio.speakNPC(n, 'Á... tôi không chịu nổi nữa...', 'fear');
+          this.crime.report({ type: 'homicide', sev: 2, chg: 'Hành hung gây bất tỉnh nghiêm trọng', pos: n.pos.clone(), loud: true, vic: n }, this);
+        } else if (heavy && n.hp < 35) { n.injury = 'Gục ngã'; n.injT = 3.2; }
+        else if (zone === 'head' || heavy) { n.injury = 'Choáng'; n.injT = 1.2; }
+        else if (n.hp < 45) { n.injury = 'Bị thương nặng'; n.injT = 0.8; }
+        else { n.injury = 'Vừa trúng đòn'; n.injT = 0.5; }
+      }
+      insult(n, p) {
+        const line = CFG.INSULTS[Math.floor(Math.random() * CFG.INSULTS.length)];
+        this.ui.bubble(p.pos, line);
+        n.rel.h = Math.min(100, n.rel.h + 18); n.rel.t = Math.max(0, n.rel.t - 15);
+        n.mem.push(`Bị người chơi chửi: "${line}"`);
+        if (n.personality === 'châm biếm' || (n.bravery > 0.72 && Math.random() < 0.55)) {
+          const rep = 'Mày ngon nhắc lại coi! Dám chửi tao à, bước ra đây!';
+          this.audio.speakNPC(n, rep, 'angry'); this.ui.bubble(n.pos, rep); n.ai = 'fight';
+        } else if (n.personality === 'hài hước') {
+          const rep = 'Haha, giọng bạn nghe mắc cười quá! Quên uống cà phê sáng à?';
+          this.audio.speakNPC(n, rep, 'laugh'); this.ui.bubble(n.pos, rep);
+        } else if (n.personality === 'nhút nhát') {
+          const rep = 'Xin... xin lỗi, tôi không cố ý đâu, đừng đánh tôi!';
+          this.audio.speakNPC(n, rep, 'fear'); this.ui.bubble(n.pos, rep); n.ai = 'flee';
+        } else if (n.personality === 'nghiêm túc' && n.rel.h > 35) {
+          const rep = 'Anh ăn nói vô văn hóa quá! Tôi báo công an ngay đây!';
+          this.audio.speakNPC(n, rep, 'angry'); this.ui.bubble(n.pos, rep);
+          this.crime.report({ type: 'harass', sev: 1, chg: 'Gây rối xúc phạm công dân', pos: n.pos.clone(), loud: false }, this);
+        } else {
+          const rep = 'Này, ăn nói cho đàng hoàng chút đi nhé!';
+          this.audio.speakNPC(n, rep, 'angry'); this.ui.bubble(n.pos, rep);
+        }
+      }
+      spawnPulledDriver(v) {
+        const c = this.db.list.find(r => !r.dead && !r.rig && r.role === 'civ') || this.active.find(r => !r.dead && r.role === 'civ');
+        if (!c) return;
+        c.pos.copy(new THREE.Vector3(v.halfW + 1.4, 0, 0).applyMatrix4(v.root.matrixWorld));
+        if (!c.rig) { c.rig = makeRig(c.app); this.scene.add(c.rig.root); this.active.push(c); }
+        c.rig.root.position.copy(c.pos);
+        if (c.bravery > 0.62) { c.ai = 'fight'; this.audio.speakNPC(c, 'Mày điên à! Dám cướp xe tao giữa phố!', 'angry'); }
+        else { c.ai = 'flee'; this.audio.speakNPC(c, 'Cứu tôi với! Nó cướp xe tôi!', 'fear'); }
+      }
+      nearest(pos, max = 4.4) {
+        let best = null, bd = max;
+        for (const n of this.active) { if (n.dead) continue; const d = n.pos.distanceTo(pos); if (d < bd) { bd = d; best = n; } }
+        return best;
+      }
+      nearestDead(pos, max = 3.0) {
+        let best = null, bd = max;
+        for (const n of this.deadBodies) { const d = n.pos.distanceTo(pos); if (d < bd) { bd = d; best = n; } }
+        return best;
+      }
+      update(dt, p, vehs, dlgNpc) {
+        this.syncPool(p.pos);
+        const now = performance.now() * 0.001;
+        for (let i = this.deadBodies.length - 1; i >= 0; i--) {
+          const b = this.deadBodies[i]; b.deadT += dt;
+          if (b.deadT >= 180) { if (b.rig) { this.scene.remove(b.rig.root); b.rig = null; } this.deadBodies.splice(i, 1); }
+        }
+        // Autonomous NPC-to-NPC Social Pairing
+        this.socialTimer -= dt;
+        if (this.socialTimer <= 0) {
+          this.socialTimer = 3.5;
+          for (let i = 0; i < this.active.length; i++) {
+            const a = this.active[i];
+            if (a.dead || a.ai !== 'wander' || a.socialPartner || a.pos.distanceTo(p.pos) > 45) continue;
+            for (let j = i + 1; j < this.active.length; j++) {
+              const b = this.active[j];
+              if (b.dead || b.ai !== 'wander' || b.socialPartner) continue;
+              if (a.pos.distanceTo(b.pos) < 6.0) {
+                const tp = a.rivals.includes(b.id) ? 'argue' : (Math.random() < 0.3 ? 'laugh' : 'chat');
+                a.socialPartner = b; b.socialPartner = a; a.socialType = b.socialType = tp;
+                a.socialT = b.socialT = 7 + Math.random() * 6;
+                if (a.pos.distanceTo(p.pos) < 11 && this.autoCD <= 0 && !this.audio.speaking && !dlgNpc) {
+                  const lines = tp === 'argue' ? ['Cậu nói chuyện kiểu gì thế hả?', 'Tôi nói sai chỗ nào mà cậu gắt lên vậy?']
+                    : tp === 'laugh' ? ['Haha, chuyện hôm qua ở quán cà phê buồn cười thật!', 'Thiệt luôn, nhắc lại vẫn thấy mắc cười!']
+                    : ['Dạo này công việc ở Biển Đông ổn không bạn?', 'Cũng bận rộn lắm, cuối tuần định ra công viên hóng gió.'];
+                  this.audio.speakNPC(a, lines[0], tp === 'argue' ? 'angry' : 'happy');
+                  this.ui.bubble(a.pos, lines[0]);
+                  setTimeout(() => { if (!b.dead) this.ui.bubble(b.pos, lines[1]); }, 1800);
+                  this.autoCD = 18;
+                }
+                break;
+              }
+            }
+          }
+        }
+        // Autonomous greeting to player
+        if (this.autoCD > 0) this.autoCD -= dt;
+        else if (!dlgNpc && p.state === 'ON_FOOT' && !this.audio.speaking) {
+          const cand = this.active.find(n => !n.dead && n.injury === 'Khỏe mạnh' && n.ai === 'wander' && !n.calling && n.pos.distanceTo(p.pos) > 2.8 && n.pos.distanceTo(p.pos) < 8.5 && now - n.lastAuto > 65);
+          if (cand) {
+            const g = CFG.GREETINGS;
+            const pool = cand.rel.h >= 35 ? g.hostile : cand.rel.q >= 30 ? g.familiar : (cand.role === 'owner' || cand.role === 'shopkeeper') ? g.staff : cand.wp === 'stadium' ? g.stadium : cand.wp === 'park' ? g.park : g.street;
+            const txt = pool[Math.floor(Math.random() * pool.length)];
+            cand.lastAuto = now; cand.lookT = 3.0; this.autoCD = 18;
+            this.audio.speakNPC(cand, txt, cand.rel.h >= 35 ? 'angry' : 'happy'); this.ui.bubble(cand.pos, txt);
+          }
+        }
+
+        for (let i = 0; i < this.active.length; i++) {
+          const n = this.active[i], rg = n.rig, pv = rg.pivot, distToP = n.pos.distanceTo(p.pos);
+          if (n.vehHitCD > 0) n.vehHitCD = Math.max(0, n.vehHitCD - dt);
+          if (n.dodgeCD > 0) n.dodgeCD = Math.max(0, n.dodgeCD - dt);
+          if (n.blockT > 0) n.blockT = Math.max(0, n.blockT - dt);
+
+          if (n.dead) {
+            if (n.pos.y > 0 || n.vy > 0) { n.pos.y += n.vy * dt; n.vy -= 18 * dt; if (n.pos.y <= 0) { n.pos.y = 0; n.vy = 0; } }
+            pv.rotation.x += (-Math.PI / 2 - pv.rotation.x) * Math.min(1, dt * 10);
+            pv.position.y += (-0.72 - pv.position.y) * Math.min(1, dt * 10);
+            rg.root.position.copy(n.pos); continue;
+          }
+          if (distToP < 38 && !n.calling && n.ai === 'wander' && this.deadBodies.length) {
+            const seenBody = this.deadBodies.find(b => b.pos.distanceTo(n.pos) < 8.5);
+            if (seenBody) {
+              this.crime.report({ type: 'homicide', sev: 2, chg: 'Phát hiện nạn nhân bất tỉnh trên phố', pos: seenBody.pos.clone(), loud: true, vic: seenBody }, this);
+              n.ai = 'flee'; this.ui.bubble(n.pos, 'Trời ơi! Có người nằm bất tỉnh ở kia!');
+            }
+          }
+          if (n.pos.y > 0 || n.vy > 0) { n.pos.y += n.vy * dt; n.vy -= 18 * dt; if (n.pos.y <= 0) { n.pos.y = 0; n.vy = n.vy < -3.6 ? -n.vy * 0.25 : 0; } }
+          if (n.kb.lengthSq() > 0.04) { this.col.move(n.pos, n.kb.x * dt, n.kb.z * dt, 0.4, n.pos.y > 0.45 ? null : vehs); n.kb.multiplyScalar(Math.max(0, 1 - dt * (n.pos.y > 0.05 ? 2.2 : 7.5))); }
+          if (n.injT > 0) {
+            n.injT -= dt;
+            if (n.injT <= 0) {
+              if (n.injury === 'Gục ngã') { n.injury = 'Gượng dậy'; n.injT = 1.4; n.hp = Math.max(25, n.hp); }
+              else if (n.injury === 'Gượng dậy') { n.injury = n.hp < 60 ? 'Bị thương nặng' : 'Khỏe mạnh'; if (n.hp < 60) { n.limp = true; n.ai = 'flee'; } }
+              else n.injury = n.hp < 50 ? 'Bị thương nặng' : 'Khỏe mạnh';
+            }
+          }
+          if (n.injury === 'Gục ngã') { pv.rotation.x += (-Math.PI / 2 - pv.rotation.x) * Math.min(1, dt * 10); pv.position.y += (-0.65 - pv.position.y) * Math.min(1, dt * 10); }
+          else if (n.injury === 'Gượng dậy') { pv.rotation.x += (-0.25 - pv.rotation.x) * Math.min(1, dt * 4); pv.position.y += (-0.18 - pv.position.y) * Math.min(1, dt * 4); }
+          else if (n.injury === 'Choáng' || n.injury === 'Vừa trúng đòn') { pv.rotation.x = -0.32; pv.position.y = 0; }
+          else { pv.rotation.x += (0 - pv.rotation.x) * Math.min(1, dt * 7); pv.position.y += (0 - pv.position.y) * Math.min(1, dt * 7); }
+
+          if (distToP < 30) {
+            if (n.talkT > 0) { n.talkT -= dt; rg.mouth.scale.y = 1 + Math.abs(Math.sin(now * 24)) * 2.2; rg.headG.rotation.y = Math.sin(now * 6) * 0.14; }
+            else { rg.mouth.scale.y = 1; rg.headG.rotation.y = 0; }
+            rg.bL.rotation.z = n.expr === 'angry' ? -0.35 : n.expr === 'fear' ? 0.3 : 0;
+            rg.bR.rotation.z = n.expr === 'angry' ? 0.35 : n.expr === 'fear' ? -0.3 : 0;
+          }
+          if (n.blockT > 0) { rg.lA.sh.rotation.x = -1.35; rg.rA.sh.rotation.x = -1.35; rg.rA.el.rotation.x = -0.9; }
+          else if (n.calling) { rg.rA.sh.rotation.x = -1.7; rg.rA.el.rotation.x = -0.8; }
+          else if (n.gestT > 0) { n.gestT -= dt; rg.rA.sh.rotation.x = -0.75 + Math.sin(now * 8) * 0.25; }
+          else rg.rA.el.rotation.x = 0;
+
+          if (n.injury === 'Gục ngã' || n.injury === 'Gượng dậy' || n.injury === 'Choáng' || n.ai === 'report') { rg.root.position.copy(n.pos); continue; }
+          if ((dlgNpc && dlgNpc.id === n.id) || n.lookT > 0) { if (n.lookT > 0) n.lookT -= dt; rg.root.rotation.y = Math.atan2(p.pos.x - n.pos.x, p.pos.z - n.pos.z); rg.root.position.copy(n.pos); continue; }
+
+          if (n.socialPartner && !n.socialPartner.dead && n.ai === 'wander') {
+            n.socialT -= dt;
+            if (n.socialT <= 0) { n.socialPartner = null; n.socialType = null; }
+            else {
+              const sp = n.socialPartner; rg.root.rotation.y = Math.atan2(sp.pos.x - n.pos.x, sp.pos.z - n.pos.z);
+              if (n.pos.distanceTo(sp.pos) > 1.7) {
+                const mvS = new THREE.Vector3().subVectors(sp.pos, n.pos).setY(0).normalize();
+                this.col.move(n.pos, mvS.x * 1.5 * dt, mvS.z * 1.5 * dt, 0.4, vehs);
+              } else if (distToP < 30) rg.rA.sh.rotation.x = -0.5 + Math.sin(now * (n.socialType === 'argue' ? 10 : 5) + n.vIdx) * 0.25;
+              rg.root.position.copy(n.pos); continue;
+            }
+          }
+
+          let mv = new THREE.Vector3(), spd = n.injury === 'Bị thương nặng' ? 1.3 : 1.9;
+          if (n.ai === 'follow') { if (distToP > 2.5) { mv.subVectors(p.pos, n.pos).setY(0).normalize(); spd = 3.5; } }
+          else if (n.ai === 'wait') { /* stand */ }
+          else if (n.ai === 'flee') { if (distToP < 26) { mv.subVectors(n.pos, p.pos).setY(0).normalize(); spd = 4.4; } else n.ai = 'wander'; }
+          else if (n.ai === 'fight') {
+            if (distToP > 24) n.ai = 'wander';
+            else if (distToP > 1.7) { mv.subVectors(p.pos, n.pos).setY(0).normalize(); spd = 3.7; }
+            else { n.atkCD = (n.atkCD || 0) - dt; if (n.atkCD <= 0 && !p.veh) { n.atkCD = 1.35; p.hp = Math.max(10, p.hp - 7); this.ui.dmg(p.pos, '-7', false); rg.rA.sh.rotation.x = -1.4; } }
+          } else if (n.role === 'owner' || n.role === 'shopkeeper' || n.role === 'security' || n.role === 'guard') {
+            if (n.pos.distanceTo(n.workPos) > 1.2) { mv.subVectors(n.workPos, n.pos).setY(0).normalize(); spd = 1.8; } else rg.root.rotation.y = -Math.PI / 2;
+          } else if (n.role === 'football') {
+            const a = now * 0.8 + n.vIdx; mv.set(155 + Math.cos(a) * 12 - n.pos.x, 0, 165 + Math.sin(a * 1.2) * 8 - n.pos.z).normalize(); spd = 3.5;
+          } else if (n.role === 'jogger') {
+            const a = now * 0.28 + n.vIdx; mv.set(145 + Math.cos(a) * 30 - n.pos.x, 0, Math.sin(a) * 48 - n.pos.z).normalize(); spd = 3.1;
+          } else {
+            n.wT -= dt; if (n.wT <= 0) { n.wT = 3 + Math.random() * 4; n.wDir.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(); }
+            mv.copy(n.wDir); spd = 1.4;
+          }
+          if (mv.lengthSq() > 0.01) {
+            this.col.move(n.pos, mv.x * spd * dt, mv.z * spd * dt, 0.4, distToP < 40 ? vehs : null);
+            rg.root.rotation.y = Math.atan2(mv.x, mv.z);
+            if (distToP < 45) {
+              n.animT += dt * spd * 2.4;
+              const sw = Math.sin(n.animT) * (n.injury === 'Bị thương nặng' ? 0.3 : 0.52);
+              rg.lL.hip.rotation.x = sw; rg.rL.hip.rotation.x = -sw * (n.limp ? 0.4 : 1);
+              if (!n.calling && !(n.gestT > 0) && !(n.blockT > 0)) { rg.lA.sh.rotation.x = -sw * 0.7; rg.rA.sh.rotation.x = sw * 0.7; }
+            }
+          }
+          if (distToP < 25) {
+            if (p.state === 'ON_FOOT') this.col.separate(p.pos, n.pos, 0.8, 0.45);
+            for (let j = i + 1; j < this.active.length; j++) if (!this.active[j].dead) this.col.separate(n.pos, this.active[j].pos, 0.76, 0.5);
+          }
+          rg.root.position.copy(n.pos);
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. CONTEXT-AWARE VIETNAMESE AI DIALOGUE & ROMANCE ENGINE
+    // -------------------------------------------------------------------------
+    class AIDialogue {
+      stageOf(n) {
+        if (!n.rom || !n.rom.eligible) return n.rel.t >= 60 ? 'Thân thiện' : n.rel.q >= 25 ? 'Quen biết' : 'Người lạ';
+        if (n.rom.attraction >= 55 && n.rel.t >= 65) return 'Hẹn hò';
+        if (n.rom.attraction >= 25 && n.rel.t >= 48) return 'Có cảm tình';
+        if (n.rel.t >= 45 || n.rel.q >= 35) return 'Thân thiện';
+        if (n.rel.q >= 18) return 'Quen biết';
+        return 'Người lạ';
+      }
+      styleWrap(n, text) {
+        const p = n.personality;
+        if (p === 'nói nhiều') return text + ' À mà dạo này khu Biển Đông đông vui lắm, kể cả ngày cũng không hết chuyện!';
+        if (p === 'kín đáo') return text.split('!')[0] + '. Tôi không hay chia sẻ nhiều lắm.';
+        if (p === 'hài hước') return text + ' Haha, nghe cũng thú vị đó chứ!';
+        if (p === 'châm biếm') return text + ' Mà hy vọng bạn không chỉ nói cho vui miệng nhé.';
+        if (p === 'nhút nhát') return 'Ừm... ' + text;
+        if (p === 'đa nghi') return text + ' Nhưng sao tự nhiên bạn lại hỏi chuyện đó?';
+        return text;
+      }
+      pickUnique(n, options) {
+        const fresh = options.filter(o => !n.lastReplies.includes(o));
+        const chosen = (fresh.length ? fresh : options)[Math.floor(Math.random() * (fresh.length ? fresh.length : options.length))];
+        n.lastReplies.push(chosen); if (n.lastReplies.length > 8) n.lastReplies.shift();
+        return chosen;
+      }
+      evaluateRomance(n, kind) {
+        if (!n.rom || !n.rom.eligible) return { reply: 'Cảm ơn bạn đã quan tâm, nhưng mình chỉ coi nhau là bạn bè thôi nhé.', emotion: 'neutral', action: 'none', dT: 2, dH: 0 };
+        n.rom.stage = this.stageOf(n);
+        if (n.rom.rejections >= 2 && (kind === 'flirt' || kind === 'coffee' || kind === 'dinner')) {
+          return { reply: 'Tôi đã nói rõ là không thoải mái rồi! Đừng bám theo tôi nữa!', emotion: 'angry', action: 'flee', dT: -20, dH: 24, mem: 'Người chơi quấy rối sau khi bị từ chối.' };
+        }
+        if (n.rom.taken && (kind === 'flirt' || kind === 'coffee' || kind === 'dinner' || kind === 'contact')) {
+          n.rom.rejections++;
+          return { reply: 'Xin lỗi nhé, mình đã có người yêu rồi nên không tiện nhận lời đâu.', emotion: 'neutral', action: 'none', dT: -4, dH: 6, mem: 'Đã từ chối vì có người yêu.' };
+        }
+        const stageBonus = { 'Người lạ': 0.0, 'Quen biết': 0.14, 'Thân thiện': 0.3, 'Có cảm tình': 0.5, 'Hẹn hò': 0.7 }[n.rom.stage] || 0;
+        const baseChance = n.rom.openness * 0.45 + stageBonus + (n.rel.t / 220) - (n.rel.h / 120) - (n.rom.busy ? 0.18 : 0);
+        const req = kind === 'compliment' || kind === 'care' ? 0.25 : kind === 'flirt' ? 0.42 : kind === 'contact' ? 0.48 : 0.56;
+        if (Math.random() < Math.max(0.08, Math.min(0.88, baseChance + (0.45 - req)))) {
+          n.rom.attraction = Math.min(100, n.rom.attraction + (kind === 'dinner' || kind === 'coffee' ? 16 : 10));
+          n.rom.stage = this.stageOf(n);
+          if (kind === 'contact') { n.rom.contactShared = true; return { reply: 'Được thôi, đây là số liên lạc của em. Có gì anh nhắn tin nhé!', emotion: 'happy', action: 'save_contact', dT: 10, dH: -4, mem: 'Đã trao đổi số liên lạc.' }; }
+          if (kind === 'coffee') return { reply: 'Nghe dễ thương đấy! Vậy mình qua Cà Phê Sóng Biển ngồi trò chuyện nhé!', emotion: 'happy', action: 'date_cafe', dT: 12, dH: -5, mem: 'Đồng ý hẹn cà phê.' };
+          if (kind === 'dinner') return { reply: 'Tối nay em cũng rảnh, mình ghé Phở Bắc 24H nhé anh!', emotion: 'happy', action: 'date_dinner', dT: 14, dH: -5, mem: 'Đồng ý hẹn ăn tối.' };
+          if (kind === 'flirt') return { reply: 'Anh khéo miệng thật đấy, làm em hơi ngại rồi nha!', emotion: 'happy', action: 'none', dT: 9, dH: -3 };
+          if (kind === 'care') return { reply: 'Cảm ơn anh đã để ý, nghe anh hỏi thăm thấy nhẹ người hẳn.', emotion: 'happy', action: 'none', dT: 10, dH: -4 };
+          return { reply: 'Cảm ơn lời khen của anh nhé, hôm nay anh làm em vui lắm đó!', emotion: 'happy', action: 'none', dT: 8, dH: -2 };
+        }
+        n.rom.rejections++;
+        if (n.rom.busy) return { reply: 'Xin lỗi anh, hiện tại em đang bận công việc nên chưa tiện nhận lời.', emotion: 'neutral', action: 'none', dT: -2, dH: 2 };
+        if (n.rom.stage === 'Người lạ') return { reply: 'Chúng ta mới gặp lần đầu thôi mà, anh nói vậy hơi vội quá đấy.', emotion: 'neutral', action: 'none', dT: -4, dH: 5 };
+        return { reply: 'Cảm ơn thiện ý của anh, nhưng em nghĩ mình nên tìm hiểu thêm đã.', emotion: 'neutral', action: 'none', dT: -3, dH: 4 };
+      }
+      async ask(n, txt, ctx) {
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=';
+        const hist = n.chat.slice(-8).map(m => `${m.role === 'player' ? 'Người chơi' : n.fullName}: ${m.text}`).join('\n');
+        const payload = {
+          systemInstruction: { parts: [{ text: `Bạn là ${n.fullName}, ${n.age} tuổi, ${n.gender}, nghề ${n.occupation}, phong cách: ${n.personality}, đang ở ${ctx.dist} lúc ${ctx.time}. Trả lời tiếng Việt tự nhiên 1-2 câu, bám sát ngữ cảnh lượt trước. Giai đoạn quan hệ: ${this.stageOf(n)}. Ký ức: ${n.mem.slice(-4).join('; ')}. Chỉ trả JSON.` }] },
+          contents: [{ parts: [{ text: `Lịch sử:\n${hist}\nNgười chơi: "${txt}"` }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: { reply: { type: 'STRING' }, emotion: { type: 'STRING' }, action: { type: 'STRING' }, dT: { type: 'NUMBER' }, dH: { type: 'NUMBER' }, mem: { type: 'STRING' } },
+              required: ['reply', 'emotion', 'action']
+            }
+          }
+        };
+        try {
+          const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 3800);
+          const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl.signal });
+          clearTimeout(tm);
+          if (res.ok) {
+            const j = await res.json();
+            const raw = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts[0].text;
+            if (raw) return JSON.parse(raw);
+          }
+        } catch (_) {}
+        return this.offline(n, txt, ctx);
+      }
+      offline(n, raw, ctx) {
+        const s = raw.toLowerCase();
+        const isFollowUp = s.includes('thường xuyên') || s.includes('tại sao') || s.includes('rồi sao') || s.includes('nghỉ ngơi') || s.includes('cuối tuần');
+        if (isFollowUp && n.topic === 'fatigue') {
+          if (s.includes('nghỉ ngơi') || s.includes('cuối tuần')) {
+            n.topic = 'relax';
+            return { reply: this.styleWrap(n, 'Tôi cũng đang định thế, chắc cuối tuần ra bãi biển hoặc Công Viên Trung Tâm thư giãn một chút.'), emotion: 'happy', action: 'none', dT: 8, dH: -2 };
+          }
+          return { reply: this.styleWrap(n, 'Không hẳn tuần nào cũng vậy, nhưng đợt này bên chỗ làm có dự án gấp nên mọi người đều tăng ca.'), emotion: 'neutral', action: 'none', dT: 6, dH: 0 };
+        }
+        if (s.includes('mệt') || s.includes('công việc') || s.includes('làm thêm') || s.includes('bận')) {
+          n.topic = 'fatigue';
+          return { reply: this.styleWrap(n, this.pickUnique(n, [`Ừ, hôm qua tôi phải làm thêm việc ${n.occupation.toLowerCase()} đến tận khuya nên hơi đuối.`, `Dạo này công việc ${n.occupation.toLowerCase()} của tôi chạy tiến độ liên tục, may mà bạn hỏi thăm.`])), emotion: 'neutral', action: 'none', dT: 7, dH: -2 };
+        }
+        if (s.includes('xinh') || s.includes('đẹp') || s.includes('dễ thương') || s.includes('thích em')) return this.evaluateRomance(n, 'flirt');
+        if (s.includes('cà phê')) return n.rom && n.rom.eligible ? this.evaluateRomance(n, 'coffee') : { reply: this.styleWrap(n, 'Cà Phê Sóng Biển pha sữa đá ngon lắm, rảnh mình ghé qua đó ngồi!'), emotion: 'happy', action: 'date_cafe', dT: 10, dH: -3 };
+        if (s.includes('ăn tối') || s.includes('đi ăn')) return n.rom && n.rom.eligible ? this.evaluateRomance(n, 'dinner') : { reply: this.styleWrap(n, 'Phở Bắc 24H nấu đậm vị lắm, khi nào đói tôi hay ghé đó.'), emotion: 'happy', action: 'none', dT: 7, dH: 0 };
+        if (s.includes('số điện thoại') || s.includes('liên lạc')) return this.evaluateRomance(n, 'contact');
+        if (s.includes('đi theo') || s.includes('theo tôi')) return n.rel.t < 24 ? { reply: 'Chúng ta chưa đủ thân để tôi đi theo bạn đâu.', emotion: 'neutral', action: 'none', dT: 1, dH: 0 } : { reply: 'Được thôi, tôi sẽ đi cùng bạn một đoạn. Bạn dẫn đường đi!', emotion: 'happy', action: 'follow', dT: 8, dH: 0 };
+        if (s.includes('đợi') || s.includes('chờ')) return { reply: 'Ừ, tôi sẽ đứng chờ bạn ngay ở đây nhé.', emotion: 'neutral', action: 'wait', dT: 4, dH: 0 };
+        if (s.includes('việc') || s.includes('giúp') || s.includes('tiền')) return { reply: 'Bạn ghé Tạp Hóa Cô Ba lấy đồ giúp tôi nhé, tôi gửi ngay 120.000đ tiền công!', emotion: 'happy', action: 'side_job', dT: 10, dH: 0 };
+        if (s.includes('xin lỗi')) return { reply: 'Thôi bỏ qua đi, lần sau nhớ chú ý cách cư xử hơn nhé.', emotion: 'neutral', action: 'none', dT: 12, dH: -18 };
+        if (s.includes('đánh') || s.includes('cút') || s.includes('ngu')) return { reply: 'Ăn nói cho cẩn thận đấy!', emotion: 'angry', action: n.bravery > 0.65 ? 'fight' : 'flee', dT: -15, dH: 22 };
+        const replies = [
+          `Tôi thấy ở ${ctx.dist} dạo này nhịp sống sôi động hẳn lên. Bạn hay ghé khu này chơi không?`,
+          `Ngoài giờ làm ${n.occupation.toLowerCase()}, tôi hay ra Sân Vận Động hoặc Công Viên Trung Tâm đổi gió. Còn bạn thì sao?`,
+          `Nghe bạn nói cũng có lý đấy. Mà bạn định làm gì tiếp theo trong hôm nay?`,
+          `Mỗi người ở Biển Đông đều có câu chuyện riêng, trò chuyện với bạn khiến tôi thấy thoải mái hơn nhiều.`
+        ];
+        return { reply: this.styleWrap(n, this.pickUnique(n, replies)), emotion: 'happy', action: 'none', dT: 5, dH: -1 };
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. MAIN GAME CONTROLLER
+    // -------------------------------------------------------------------------
+    class Game {
+      constructor(highGfx) {
+        this.high = highGfx;
+        this.cash = 500000; this.hour = 9.0; this.inv = { water: 1, bread: 1, medkit: 0, lockpick: 0 };
+        this.curDist = ''; this.tgtNpc = null; this.dlgNpc = null; this.ctxObj = null; this.mission = null;
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x38bdf8);
+        this.scene.fog = new THREE.Fog(0x38bdf8, 80, 260);
+        this.cam = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 320);
+        this.renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game-canvas'), antialias: !!highGfx, powerPreference: 'high-performance' });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, highGfx ? 2 : 1.5));
+
+        this.amb = new THREE.AmbientLight(0xffffff, 0.68); this.scene.add(this.amb);
+        this.sun = new THREE.DirectionalLight(0xfffbeb, 0.9); this.sun.position.set(60, 110, 40); this.scene.add(this.sun);
+
+        this.audio = new AudioSys();
+        this.ui = new UIHelper(); this.ui.cam = this.cam;
+        this.col = new CollisionSys();
+        this.world = new WorldBuilder(this.scene, this.col);
+        this.db = new NPCDB();
+        this.crime = new CrimeSys(this.scene, this.col, this.audio, this.ui);
+        this.vehs = new VehicleSys(this.scene, this.col, this.audio, this.ui);
+        this.npcs = new NPCSim(this.scene, this.db, this.col, this.crime, this.audio, this.ui, highGfx);
+        this.ai = new AIDialogue();
+
+        this.p = {
+          rig: makeRig({ shirt: 0x0d9488, pants: 0x1e293b, skin: 0xf1c29b, hair: 0x111827 }),
+          pos: new THREE.Vector3(-87, 0, -14), state: 'ON_FOOT', hp: 100, st: 100, hu: 92,
+          yaw: Math.PI / 2, pitch: 0.28, sens: 1.0, vy: 0, gnd: true,
+          veh: null, seat: null, sitTr: null, meal: null, eatT: 0,
+          animT: 0, atkT: 0, combo: 0, keys: {}, joy: { x: 0, y: 0 }, spr: false,
+          vCtrl: { left: false, right: false, gas: false, brake: false, hb: false },
+          camClose: false, contacts: [], camShake: 0, vehHitCD: 0
+        };
+        this.p.rig.root.position.copy(this.p.pos);
+        this.scene.add(this.p.rig.root);
+
+        this.load();
+        this.bindInputs();
+        this.lastT = performance.now();
+        window.addEventListener('resize', () => {
+          this.cam.aspect = window.innerWidth / window.innerHeight;
+          this.cam.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        this.loop();
+      }
+      save() {
+        const d = {
+          cash: this.cash, hour: this.hour, inv: this.inv, contacts: this.p.contacts,
+          pos: { x: this.p.pos.x, z: this.p.pos.z }, hp: this.p.hp,
+          rels: this.db.list.slice(0, 35).map(n => ({ id: n.id, rel: n.rel, rom: n.rom, mem: n.mem.slice(-6) }))
+        };
+        SafeStore.set(SAVE_KEY, JSON.stringify(d));
+      }
+      load() {
+        try {
+          const raw = SafeStore.get(SAVE_KEY); if (!raw) return;
+          const d = JSON.parse(raw);
+          this.cash = d.cash ?? 500000; this.hour = d.hour ?? 9; this.inv = d.inv || this.inv; this.p.hp = d.hp || 100;
+          if (Array.isArray(d.contacts)) this.p.contacts = d.contacts;
+          if (d.pos) this.p.pos.set(d.pos.x, 0, d.pos.z);
+          if (Array.isArray(d.rels)) d.rels.forEach(x => { const r = this.db.list.find(n => n.id === x.id); if (r) { r.rel = x.rel; if (x.rom) Object.assign(r.rom, x.rom); if (x.mem) r.mem = x.mem; } });
+        } catch (_) {}
+      }
+      bindInputs() {
+        // Keyboard
+        window.addEventListener('keydown', e => {
+          this.p.keys[e.code] = true;
+          if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+          if (e.code === 'KeyF') this.doVehBtn();
+          else if (e.code === 'KeyE') this.doCtxBtn();
+          else if (e.code === 'KeyH' && this.p.state === 'DRIVING') this.audio.sfxHorn();
+          else if (e.code === 'KeyC' && this.p.state === 'DRIVING') { this.p.camClose = !this.p.camClose; }
+          else if (e.code === 'KeyM') this.openMap();
+          else if (e.code === 'Space' && this.p.state === 'ON_FOOT' && this.p.gnd) { this.p.vy = 6.2; this.p.gnd = false; }
+        });
+        window.addEventListener('keyup', e => { this.p.keys[e.code] = false; });
+
+        // Left Joystick (strict pointerId isolation)
+        const jz = document.getElementById('joystick-zone'), jk = document.getElementById('joy-knob');
+        let jId = null;
+        const updJoy = (cx, cy) => {
+          const r = jz.getBoundingClientRect(), dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+          const max = r.width * 0.42, d = Math.min(max, Math.hypot(dx, dy)), a = Math.atan2(dy, dx);
+          jk.style.transform = `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px)`;
+          this.p.joy.x = (Math.cos(a) * d) / max; this.p.joy.y = (Math.sin(a) * d) / max;
+        };
+        jz.addEventListener('pointerdown', e => { e.preventDefault(); jId = e.pointerId; jz.setPointerCapture(jId); updJoy(e.clientX, e.clientY); });
+        jz.addEventListener('pointermove', e => { if (e.pointerId === jId) { e.preventDefault(); updJoy(e.clientX, e.clientY); } });
+        const endJoy = e => { if (e.pointerId === jId) { jId = null; jk.style.transform = ''; this.p.joy.x = 0; this.p.joy.y = 0; } };
+        jz.addEventListener('pointerup', endJoy); jz.addEventListener('pointercancel', endJoy);
+
+        // Right Camera Drag
+        const cz = document.getElementById('camera-zone');
+        let cId = null, lx = 0, ly = 0;
+        cz.addEventListener('pointerdown', e => { e.preventDefault(); cId = e.pointerId; lx = e.clientX; ly = e.clientY; });
+        cz.addEventListener('pointermove', e => {
+          if (e.pointerId !== cId) return; e.preventDefault();
+          this.p.yaw -= (e.clientX - lx) * 0.0055 * this.p.sens;
+          this.p.pitch = Math.max(-0.15, Math.min(0.85, this.p.pitch + (e.clientY - ly) * 0.004 * this.p.sens));
+          lx = e.clientX; ly = e.clientY;
+        });
+        const endCam = e => { if (e.pointerId === cId) cId = null; };
+        cz.addEventListener('pointerup', endCam); cz.addEventListener('pointercancel', endCam);
+
+        // On-foot buttons
+        document.getElementById('btn-spr').onclick = () => { this.p.spr = !this.p.spr; document.getElementById('btn-spr').classList.toggle('active', this.p.spr); };
+        document.getElementById('btn-jmp').onclick = () => { if (this.p.state === 'ON_FOOT' && this.p.gnd) { this.p.vy = 6.2; this.p.gnd = false; } };
+        document.getElementById('btn-danh').onclick = () => this.doNpcBtn('danh');
+        document.getElementById('btn-chui').onclick = () => this.doNpcBtn('chui');
+        document.getElementById('btn-cuop').onclick = () => this.doNpcBtn('cuop');
+        document.getElementById('btn-talk').onclick = () => this.doNpcBtn('talk');
+        document.getElementById('btn-veh').onclick = () => this.doVehBtn();
+        document.getElementById('btn-ctx').onclick = () => this.doCtxBtn();
+        document.getElementById('btn-surr').onclick = () => this.crime.arrest(this.p, this);
+        document.getElementById('btn-go-jail').onclick = () => this.crime.enterJail(this.p);
+        document.getElementById('btn-horn').onclick = () => this.audio.sfxHorn();
+
+        // Dedicated Vehicle Controls (multi-touch safe)
+        const bindHold = (id, key) => {
+          const el = document.getElementById(id); if (!el) return;
+          const on = e => { e.preventDefault(); e.stopPropagation(); this.p.vCtrl[key] = true; el.classList.add('active'); };
+          const off = e => { if (e) e.preventDefault(); this.p.vCtrl[key] = false; el.classList.remove('active'); };
+          el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off);
+          el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
+        };
+        bindHold('btn-steer-l', 'left'); bindHold('btn-steer-r', 'right');
+        bindHold('btn-gas', 'gas'); bindHold('btn-brake', 'brake'); bindHold('btn-handbrake', 'hb');
+        document.getElementById('btn-vhorn').onclick = () => this.audio.sfxHorn();
+        document.getElementById('btn-vexit').onclick = () => this.doVehBtn();
+        document.getElementById('btn-vcam').onclick = () => { this.p.camClose = !this.p.camClose; this.ui.toast(this.p.camClose ? 'Góc nhìn gần xe' : 'Góc nhìn rộng', 'info'); };
+
+        // Top HUD & Modals
+        document.getElementById('btn-hud-mode').onclick = () => {
+          const h = document.getElementById('hud'), c = h.classList.toggle('compact');
+          document.getElementById('btn-hud-mode').textContent = c ? 'Mở rộng' : 'Thu gọn';
+        };
+        document.getElementById('minimap-wrap').onclick = () => this.openMap();
+        document.getElementById('btn-map').onclick = () => this.openMap();
+        document.getElementById('btn-bag').onclick = () => this.openBag();
+        document.getElementById('btn-dir').onclick = () => { this.renderDir(''); document.getElementById('dir-modal').classList.add('open'); };
+        document.getElementById('btn-contacts').onclick = () => this.openContacts();
+        document.getElementById('btn-set').onclick = () => document.getElementById('set-modal').classList.add('open');
+        document.getElementById('dir-q').oninput = e => this.renderDir(e.target.value);
+        document.getElementById('set-tts').onchange = e => { this.audio.tts = e.target.checked; };
+        document.getElementById('set-sens').oninput = e => { this.p.sens = parseFloat(e.target.value) || 1; };
+        document.getElementById('btn-save-now').onclick = () => { this.save(); this.ui.toast('Đã lưu tiến trình thành công!', 'info'); };
+        document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => document.getElementById(b.dataset.close).classList.remove('open'); });
+
+        // Dialogue UI
+        document.getElementById('btn-dlg-exp').onclick = () => {
+          const p = document.getElementById('dlg-panel'), ex = p.classList.toggle('expanded');
+          document.getElementById('btn-dlg-exp').textContent = ex ? 'Thu gọn' : 'Mở rộng';
+        };
+        document.getElementById('btn-dlg-hist').onclick = () => {
+          if (!this.dlgNpc) return;
+          document.getElementById('hist-ttl').textContent = 'Lịch sử với ' + this.dlgNpc.fullName;
+          const hl = document.getElementById('hist-list'); hl.innerHTML = '';
+          this.dlgNpc.chat.forEach(m => { const d = document.createElement('div'); d.className = 'msg ' + m.role; d.textContent = m.text; hl.appendChild(d); });
+          document.getElementById('hist-modal').classList.add('open');
+        };
+        document.getElementById('btn-dlg-cls').onclick = () => { document.getElementById('dlg-panel').classList.remove('open', 'expanded'); this.dlgNpc = null; };
+        document.getElementById('btn-dlg-send').onclick = () => this.sendDlg();
+        document.getElementById('dlg-in').addEventListener('keydown', e => { if (e.key === 'Enter') this.sendDlg(); });
+        document.querySelectorAll('.qchip[data-q]').forEach(b => { b.onclick = () => { document.getElementById('dlg-in').value = b.dataset.q; this.sendDlg(); }; });
+        document.querySelectorAll('.qchip[data-rom]').forEach(b => { b.onclick = () => this.doRomChip(b.dataset.rom); });
+      }
+      doVehBtn() {
+        if (this.p.state === 'DRIVING') { this.vehs.exit(this.p); return; }
+        if (this.p.state !== 'ON_FOOT') return;
+        const nv = this.vehs.nearest(this.p.pos, 4.3);
+        if (nv) this.vehs.enter(nv, this.p, this.npcs, this.crime, this.inv);
+      }
+      doNpcBtn(tp) {
+        const n = this.tgtNpc; if (!n || this.p.state !== 'ON_FOOT') return;
+        if (tp === 'danh') {
+          this.p.atkT = 0.34; this.p.combo = (this.p.combo + 1) % 4;
+          const z = ['body', 'leg', 'head', 'body'][this.p.combo], hvy = this.p.combo === 3 || this.p.spr;
+          const dmg = hvy ? (13 + Math.floor(Math.random() * 5)) : (7 + Math.floor(Math.random() * 4));
+          this.npcs.hit(n, this.p.pos, z, dmg, hvy, this.p);
+          if (this.crime.inJail && this.crime.isGuardWatching(this.p.pos, 10)) this.crime.catchInJail(this.p, 'Cán bộ bắt gặp bạn đánh nhau trong trại!');
+          if (!n.dead) {
+            n.rel.h = Math.min(100, n.rel.h + 20); n.ai = n.bravery > 0.5 ? 'fight' : 'flee';
+            this.crime.report({ type: 'assault', sev: 1, chg: 'Hành hung người dân', pos: n.pos.clone(), loud: false, vic: n }, this.npcs);
+          }
+        } else if (tp === 'chui') {
+          this.npcs.insult(n, this.p);
+        } else if (tp === 'cuop') {
+          if (n.bravery > 0.65 && Math.random() < 0.55) {
+            n.ai = 'fight'; this.audio.speakNPC(n, 'Mày dám cướp tao à! Đứng lại!', 'angry');
+          } else {
+            const loot = Math.min(n.money, 25000 + Math.floor(Math.random() * 40000));
+            n.money -= loot; this.cash += loot; n.ai = 'flee';
+            this.ui.toast(`Đã cướp được ${fmtVND(loot)} từ ${n.fullName}!`, 'warn');
+            this.audio.speakNPC(n, 'Cướp! Cứu tôi với!', 'fear');
+          }
+          this.crime.report({ type: 'robbery', sev: 2, chg: 'Cướp tài sản công dân', pos: n.pos.clone(), loud: true, vic: n }, this.npcs);
+        } else if (tp === 'talk') {
+          this.dlgNpc = n; document.getElementById('dlg-panel').classList.add('open'); this.renderDlg();
+        }
+      }
+      renderDlg() {
+        const n = this.dlgNpc; if (!n) return;
+        document.getElementById('dlg-nm').textContent = `${n.fullName} (${n.age}t)`;
+        document.getElementById('dlg-stage').textContent = this.ai.stageOf(n);
+        document.getElementById('dlg-mt').textContent = `${n.occupation} • Phong cách: ${n.personality}`;
+        document.getElementById('rel-q').textContent = n.rel.q;
+        document.getElementById('rel-t').textContent = n.rel.t;
+        document.getElementById('rel-h').textContent = n.rel.h;
+        document.getElementById('dlg-rom-q').classList.toggle('show', !!(n.rom && n.rom.eligible));
+        const bd = document.getElementById('dlg-bd'); bd.innerHTML = '';
+        n.chat.slice(-10).forEach(m => { const d = document.createElement('div'); d.className = 'msg ' + m.role; d.textContent = m.text; bd.appendChild(d); });
+        bd.scrollTop = bd.scrollHeight;
+      }
+      doRomChip(kind) {
+        const n = this.dlgNpc; if (!n) return;
+        const labels = {
+          compliment: 'Hôm nay trông em rạng rỡ và cuốn hút thật đấy!',
+          flirt: 'Gặp em ở Biển Đông làm anh quên cả đường về luôn rồi.',
+          care: 'Dạo này em làm việc có mệt không? Nhớ giữ gìn sức khỏe nhé.',
+          coffee: 'Tối nay em có muốn đi uống cà phê ở Cà Phê Sóng Biển cùng anh không?',
+          dinner: 'Hôm nay anh muốn mời em đi ăn tối, em thấy sao?',
+          contact: 'Anh có thể xin số điện thoại để tiện liên lạc với em không?'
+        };
+        n.chat.push({ role: 'player', text: labels[kind] || 'Chào em!' });
+        this.applyDlgResult(n, this.ai.evaluateRomance(n, kind));
+      }
+      applyDlgResult(n, r) {
+        n.chat.push({ role: 'npc', text: r.reply });
+        n.rel.q = Math.min(100, n.rel.q + 5);
+        n.rel.t = Math.max(0, Math.min(100, n.rel.t + (r.dT || 0)));
+        n.rel.h = Math.max(0, Math.min(100, n.rel.h + (r.dH || 0)));
+        if (r.mem) { n.mem.push(r.mem); if (n.mem.length > 12) n.mem.shift(); }
+        this.audio.speakNPC(n, r.reply, r.emotion || 'neutral');
+        if (r.action === 'save_contact') { if (!this.p.contacts.includes(n.id)) this.p.contacts.push(n.id); this.ui.toast(`Đã lưu ${n.fullName} vào Danh bạ!`, 'info'); }
+        else if (r.action === 'follow') { n.ai = 'follow'; this.ui.toast(`${n.fullName} đang đi theo bạn!`, 'info'); }
+        else if (r.action === 'wait') { n.ai = 'wait'; this.ui.toast(`${n.fullName} sẽ đứng chờ tại đây.`, 'info'); }
+        else if (r.action === 'date_cafe') { n.ai = 'follow'; this.mission = { tgt: new THREE.Vector3(-82, 0, -12), rew: 80000, txt: `☕ Hẹn cà phê cùng ${n.fullName} tại Cà Phê Sóng Biển` }; document.getElementById('mission-pill').textContent = this.mission.txt; }
+        else if (r.action === 'date_dinner') { n.ai = 'follow'; this.mission = { tgt: new THREE.Vector3(-82, 0, -36), rew: 90000, txt: `🍽️ Hẹn ăn tối cùng ${n.fullName} tại Phở Bắc 24H` }; document.getElementById('mission-pill').textContent = this.mission.txt; }
+        else if (r.action === 'side_job') { this.mission = { tgt: new THREE.Vector3(-82, 0, 16), rew: 120000, txt: `📦 Việc cho ${n.fullName}: Ghé Tạp Hóa Cô Ba (+120.000đ)` }; document.getElementById('mission-pill').textContent = this.mission.txt; }
+        else if (r.action === 'fight' || r.action === 'flee') { n.ai = r.action; document.getElementById('dlg-panel').classList.remove('open'); this.dlgNpc = null; }
+        this.renderDlg(); this.save();
+      }
+      async sendDlg() {
+        const n = this.dlgNpc; if (!n) return;
+        const inp = document.getElementById('dlg-in'), txt = inp.value.trim(); if (!txt) return;
+        inp.value = ''; n.chat.push({ role: 'player', text: txt }); this.renderDlg();
+        const r = await this.ai.ask(n, txt, { dist: this.curDist || 'Biển Đông', time: document.getElementById('time-txt').textContent });
+        this.applyDlgResult(n, r);
+      }
+      doCtxBtn() {
+        const c = this.ctxObj; if (!c) return;
+        if (c.type === 'svc') { this.openSvc(c.vid); }
+        else if (c.type === 'sit_eat' && this.p.meal) {
+          this.p.sitTr = { seat: c.seat, t: 0 }; this.p.state = 'WALK_TO_SEAT';
+        } else if (c.type === 'stand') {
+          this.p.state = 'ON_FOOT'; this.p.seat = null;
+          this.p.rig.lL.hip.rotation.x = 0; this.p.rig.rL.hip.rotation.x = 0;
+          this.p.rig.pivot.position.y = 0;
+        } else if (c.type === 'j_sleep' && this.crime.inJail) { this.crime.sent = Math.max(0, this.crime.sent - 15); this.p.st = 100; this.ui.toast('Nghỉ ngơi (-15s án).', 'info'); }
+        else if (c.type === 'j_eat' && this.crime.inJail) { this.p.hp = Math.min(100, this.p.hp + 35); this.p.hu = Math.min(100, this.p.hu + 40); this.ui.toast('Ăn cơm trại (+35 Máu).', 'info'); }
+        else if (c.type === 'j_esc' && this.crime.inJail) {
+          if (this.crime.isGuardWatching(this.p.pos, 7.5)) { this.crime.catchInJail(this.p, 'Quản giáo bắt quả tang bạn cạy lưới thông gió!'); return; }
+          this.crime.ventStage++;
+          if (this.crime.ventStage < 3) this.ui.toast(`Đã nới lỏng lưới thông gió (${this.crime.ventStage}/3). Canh Quản giáo!`, 'warn');
+          else this.crime.release(this.p, true);
+        } else if (c.type === 'inspect_body' && c.npc) {
+          this.ui.toast(`${c.npc.fullName} đang bất tỉnh (${c.npc.occupation}).`, 'warn');
+        }
+      }
+      openSvc(vid) {
+        const list = CFG.MENUS[vid] || [];
+        document.getElementById('svc-ttl').textContent = vid === 'pho' ? 'Phở Bắc 24H' : vid === 'cafe' ? 'Cà Phê Sóng Biển' : 'Tạp Hóa Cô Ba';
+        document.getElementById('svc-sub').textContent = `Số dư: ${fmtVND(this.cash)}`;
+        const sl = document.getElementById('svc-list'); sl.innerHTML = '';
+        list.forEach(it => {
+          const r = document.createElement('div'); r.className = 'lrow';
+          r.innerHTML = `<div><b>${it.name}</b><div style="font-size:10.5px;color:#94a3b8;">${it.desc || `Hồi +${it.hp} Máu, +${it.hu} No, +${it.st} Thể lực`}</div></div><button type="button" class="btn-pri">${fmtVND(it.price)}</button>`;
+          r.querySelector('button').onclick = () => {
+            if (this.cash < it.price) { this.ui.toast('Không đủ tiền mặt!', 'danger'); return; }
+            this.cash -= it.price;
+            if (it.item) {
+              this.inv[it.item] = (this.inv[it.item] || 0) + 1;
+              this.ui.toast(`Đã mua ${it.name}!`, 'info');
+            } else {
+              const seat = this.world.seats.find(s => s.vid === vid);
+              if (this.p.meal && this.p.meal.mesh) this.scene.remove(this.p.meal.mesh);
+              const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.16, 10), new THREE.MeshStandardMaterial({ color: it.col }));
+              mesh.position.copy(seat.tablePos); this.scene.add(mesh);
+              this.p.meal = { dish: it, seat, mesh };
+              this.ui.toast(`Đã gọi ${it.name}! Lại bàn bấm NGỒI ĂN (E).`, 'info');
+            }
+            document.getElementById('svc-modal').classList.remove('open');
+          };
+          sl.appendChild(r);
+        });
+        document.getElementById('svc-modal').classList.add('open');
+      }
+      openBag() {
+        const l = document.getElementById('bag-list'); l.innerHTML = '';
+        const defs = [
+          { k: 'water', n: 'Nước Suối', d: '+35 Thể lực', use: () => { this.p.st = Math.min(100, this.p.st + 35); } },
+          { k: 'bread', n: 'Bánh Mì', d: '+35 No & +15 Máu', use: () => { this.p.hu = Math.min(100, this.p.hu + 35); this.p.hp = Math.min(100, this.p.hp + 15); } },
+          { k: 'medkit', n: 'Bộ Sơ Cứu', d: '+60 Máu', use: () => { this.p.hp = Math.min(100, this.p.hp + 60); } },
+          { k: 'lockpick', n: 'Bộ Phá Khóa Xe', d: 'Tự động dùng khi phá khóa', use: null }
+        ];
+        defs.forEach(x => {
+          const cnt = this.inv[x.k] || 0;
+          const r = document.createElement('div'); r.className = 'lrow';
+          r.innerHTML = `<div><b>${x.n} (x${cnt})</b><div style="font-size:10.5px;color:#94a3b8;">${x.d}</div></div>`;
+          if (x.use && cnt > 0) {
+            const b = document.createElement('button'); b.className = 'btn-pri'; b.textContent = 'Dùng';
+            b.onclick = () => { this.inv[x.k]--; x.use(); this.ui.toast(`Đã dùng ${x.n}!`, 'info'); this.openBag(); };
+            r.appendChild(b);
+          }
+          l.appendChild(r);
+        });
+        document.getElementById('bag-modal').classList.add('open');
+      }
+      renderDir(q) {
+        const s = (q || '').toLowerCase(), l = document.getElementById('dir-list'); l.innerHTML = '';
+        this.db.list.filter(n => !s || n.fullName.toLowerCase().includes(s) || n.occupation.toLowerCase().includes(s)).slice(0, 60).forEach(n => {
+          const r = document.createElement('div'); r.className = 'lrow';
+          r.innerHTML = `<div><b>${n.fullName}</b> (${n.age}t, ${n.gender})<div style="font-size:10.5px;color:#94a3b8;">${n.occupation} • ${n.personality} • ${this.ai.stageOf(n)}</div></div>`;
+          l.appendChild(r);
+        });
+      }
+      openContacts() {
+        const l = document.getElementById('contacts-list'); l.innerHTML = '';
+        if (!this.p.contacts.length) l.innerHTML = '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:12px;">Chưa có liên hệ nào. Hãy trò chuyện và xin số liên lạc với công dân!</div>';
+        else this.p.contacts.forEach(id => {
+          const n = this.db.list.find(x => x.id === id); if (!n) return;
+          const r = document.createElement('div'); r.className = 'lrow';
+          r.innerHTML = `<div><b>${n.fullName}</b> <span class="stage-badge">${this.ai.stageOf(n)}</span><div style="font-size:10.5px;color:#94a3b8;">${n.occupation} • Thiện cảm: ${n.rel.t}</div></div><button type="button" class="btn-pri">Nhắn tin</button>`;
+          r.querySelector('button').onclick = () => { document.getElementById('contacts-modal').classList.remove('open'); this.dlgNpc = n; document.getElementById('dlg-panel').classList.add('open'); this.renderDlg(); };
+          l.appendChild(r);
+        });
+        document.getElementById('contacts-modal').classList.add('open');
+      }
+      drawMap(cv, full) {
+        const c = cv.getContext('2d'), w = cv.width, h = cv.height;
+        c.fillStyle = '#0f172a'; c.fillRect(0, 0, w, h);
+        const toXY = (x, z) => full ? [(x + 160) / 460 * w, (z + 250) / 500 * h] : [w / 2 + (x - this.p.pos.x) * 0.75, h / 2 + (z - this.p.pos.z) * 0.75];
+        this.world.landmarks.forEach(lm => { const [x, y] = toXY(lm.x, lm.z); c.fillStyle = lm.col; c.fillRect(x - 3, y - 3, 6, 6); });
+        this.vehs.list.forEach(v => { const [x, y] = toXY(v.root.position.x, v.root.position.z); c.fillStyle = '#38bdf8'; c.fillRect(x - 2, y - 2, 4, 4); });
+        this.npcs.active.forEach(n => { const [x, y] = toXY(n.pos.x, n.pos.z); c.fillStyle = n.dead ? '#64748b' : '#f472b6'; c.fillRect(x - 1.5, y - 1.5, 3, 3); });
+        this.crime.officers.forEach(o => { const [x, y] = toXY(o.pos.x, o.pos.z); c.fillStyle = '#ef4444'; c.beginPath(); c.arc(x, y, 3.5, 0, Math.PI * 2); c.fill(); });
+        const [px, py] = toXY(this.p.pos.x, this.p.pos.z);
+        c.fillStyle = '#22c55e'; c.beginPath(); c.arc(px, py, 4, 0, Math.PI * 2); c.fill();
+      }
+      openMap() { this.drawMap(document.getElementById('fullmap-cv'), true); document.getElementById('map-modal').classList.add('open'); }
+      updatePlayer(dt) {
+        const p = this.p;
+        if (p.vehHitCD > 0) p.vehHitCD -= dt;
+        if (p.state === 'WALK_TO_SEAT' && p.sitTr) {
+          const dir = new THREE.Vector3().subVectors(p.sitTr.seat.pos, p.pos).setY(0);
+          if (dir.length() > 0.25) {
+            dir.normalize(); p.pos.addScaledVector(dir, 2.8 * dt); p.rig.root.rotation.y = Math.atan2(dir.x, dir.z);
+          } else {
+            p.pos.copy(p.sitTr.seat.pos); p.rig.root.rotation.y = p.sitTr.seat.rotY;
+            p.rig.lL.hip.rotation.x = -1.45; p.rig.rL.hip.rotation.x = -1.45; p.rig.pivot.position.y = -0.35;
+            p.state = 'SITTING'; p.eatT = 3.2; p.sitTr = null;
+          }
+          p.rig.root.position.copy(p.pos); return;
+        }
+        if (p.state === 'SITTING' && p.meal && p.eatT > 0) {
+          p.eatT -= dt; p.rig.rA.sh.rotation.x = -0.9 + Math.sin(performance.now() * 0.01) * 0.35;
+          if (p.eatT <= 0) {
+            const d = p.meal.dish;
+            p.hp = Math.min(100, p.hp + d.hp); p.hu = Math.min(100, p.hu + d.hu); p.st = Math.min(100, p.st + d.st);
+            if (p.meal.mesh) this.scene.remove(p.meal.mesh);
+            this.ui.toast(`Đã ăn xong ${d.name}! Hồi phục đầy đủ.`, 'info'); p.meal = null;
+          }
+          return;
+        }
+        if (p.state !== 'ON_FOOT') return;
+        const dlgOpen = !!this.dlgNpc;
+        let ix = p.joy.x, iy = p.joy.y;
+        if (!dlgOpen) {
+          if (p.keys.KeyA || p.keys.ArrowLeft) ix -= 1;
+          if (p.keys.KeyD || p.keys.ArrowRight) ix += 1;
+          if (p.keys.KeyW || p.keys.ArrowUp) iy -= 1;
+          if (p.keys.KeyS || p.keys.ArrowDown) iy += 1;
+        }
+        const len = Math.hypot(ix, iy);
+        if (len > 0.08) {
+          ix /= Math.max(1, len); iy /= Math.max(1, len);
+          const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+          const mx = ix * c + iy * s, mz = -ix * s + iy * c;
+          const spr = (p.spr || p.keys.ShiftLeft) && p.st > 5;
+          const spd = spr ? 6.6 : 4.0;
+          if (spr) p.st = Math.max(0, p.st - dt * 16);
+          this.col.move(p.pos, mx * spd * dt, mz * spd * dt, 0.42, this.vehs.list);
+          p.rig.root.rotation.y = Math.atan2(mx, mz);
+          p.animT += dt * spd * 2.5; const sw = Math.sin(p.animT) * 0.6;
+          p.rig.lL.hip.rotation.x = sw; p.rig.rL.hip.rotation.x = -sw;
+          if (p.atkT <= 0) { p.rig.lA.sh.rotation.x = -sw * 0.7; p.rig.rA.sh.rotation.x = sw * 0.7; }
+        } else {
+          p.st = Math.min(100, p.st + dt * 12);
+          p.rig.lL.hip.rotation.x *= 0.8; p.rig.rL.hip.rotation.x *= 0.8;
+        }
+        if (p.atkT > 0) { p.atkT -= dt; p.rig.rA.sh.rotation.x = -1.6; }
+        if (!p.gnd || p.vy !== 0) {
+          p.pos.y += p.vy * dt; p.vy -= 17 * dt;
+          if (p.pos.y <= 0) { p.pos.y = 0; p.vy = 0; p.gnd = true; }
+        }
+        p.rig.root.position.copy(p.pos);
+      }
+      updateHUD(dt) {
+        this.hour = (this.hour + dt * 0.04) % 24;
+        const hh = String(Math.floor(this.hour)).padStart(2, '0'), mm = String(Math.floor((this.hour % 1) * 60)).padStart(2, '0');
+        document.getElementById('time-txt').textContent = `${hh}:${mm}`;
+        document.getElementById('cash-txt').textContent = fmtVND(this.cash);
+        document.getElementById('bar-hp').style.width = this.p.hp + '%';
+        document.getElementById('bar-st').style.width = this.p.st + '%';
+        document.getElementById('bar-hu').style.width = this.p.hu + '%';
+
+        const dName = this.world.districtAt(this.p.pos.x, this.p.pos.z);
+        if (dName !== this.curDist) {
+          this.curDist = dName; const db = document.getElementById('dist-banner');
+          db.textContent = dName; db.classList.add('show');
+          clearTimeout(this.dTm); this.dTm = setTimeout(() => db.classList.remove('show'), 2500);
+        }
+        if (this.mission && this.p.pos.distanceTo(this.mission.tgt) < 4.5) {
+          this.cash += this.mission.rew;
+          this.ui.toast(`Hoàn thành nhiệm vụ! +${fmtVND(this.mission.rew)}`, 'info');
+          this.mission = null; document.getElementById('mission-pill').textContent = '🎯 Khám phá Biển Đông & trò chuyện công dân';
+        }
+        this.tgtNpc = this.p.state === 'ON_FOOT' ? this.npcs.nearest(this.p.pos, 4.4) : null;
+        ['btn-danh', 'btn-chui', 'btn-cuop', 'btn-talk'].forEach(id => { document.getElementById(id).disabled = !this.tgtNpc; });
+
+        const bv = document.getElementById('btn-veh'), vh = document.getElementById('veh-hud'), hudEl = document.getElementById('hud');
+        if (this.p.state === 'DRIVING' && this.p.veh) {
+          hudEl.classList.add('driving'); bv.textContent = 'XUỐNG XE (F)'; bv.className = 'aux-btn show';
+          vh.classList.add('show');
+          document.getElementById('veh-gear').textContent = this.p.veh.gear || 'P';
+          document.getElementById('veh-nm').textContent = this.p.veh.sp.name;
+          document.getElementById('veh-spd').textContent = `${Math.round(Math.abs(this.p.veh.speed) * 3.6)} km/h`;
+          document.getElementById('veh-fuel').textContent = `⛽ ${Math.round(this.p.veh.fuel)}%`;
+        } else {
+          hudEl.classList.remove('driving'); vh.classList.remove('show');
+          const nv = this.p.state === 'ON_FOOT' ? this.vehs.nearest(this.p.pos, 4.3) : null;
+          if (nv) {
+            bv.textContent = nv.occ ? 'VÀO XE (KÉO TÀI XẾ)' : nv.locked ? 'VÀO XE (PHÁ KHÓA)' : `VÀO XE: ${nv.sp.name}`;
+            bv.className = 'aux-btn show' + (nv.occ ? ' hijack' : '');
+          } else bv.className = 'aux-btn';
+        }
+
+        const bc = document.getElementById('btn-ctx'); this.ctxObj = null;
+        if (this.p.state === 'SITTING') { this.ctxObj = { type: 'stand' }; bc.textContent = 'ĐỨNG DẬY (E)'; bc.classList.add('show'); }
+        else if (this.p.state === 'ON_FOOT') {
+          if (this.p.meal && this.p.pos.distanceTo(this.p.meal.seat.pos) < 3.2) {
+            this.ctxObj = { type: 'sit_eat', seat: this.p.meal.seat }; bc.textContent = `NGỒI ĂN: ${this.p.meal.dish.name} (E)`; bc.classList.add('show');
+          } else {
+            let best = null, bd = 99;
+            for (const o of this.world.interactables) {
+              if (o.type.startsWith('j_') && !this.crime.inJail) continue;
+              const d = this.p.pos.distanceTo(o.pos); if (d < o.r && d < bd) { bd = d; best = o; }
+            }
+            if (best) { this.ctxObj = best; bc.textContent = best.type === 'j_esc' ? `Cạy lưới thông gió (${this.crime.ventStage}/3) (E)` : best.label; bc.classList.add('show'); }
+            else {
+              const deadN = this.npcs.nearestDead(this.p.pos, 2.8);
+              if (deadN) { this.ctxObj = { type: 'inspect_body', npc: deadN }; bc.textContent = `KIỂM TRA: ${deadN.fullName} (E)`; bc.classList.add('show'); }
+              else bc.classList.remove('show');
+            }
+          }
+        } else bc.classList.remove('show');
+        this.drawMap(document.getElementById('minimap-cv'), false);
+      }
+      updateCamera(dt) {
+        const p = this.p;
+        const dist = p.state === 'DRIVING' ? (p.camClose ? 5.8 : 8.4) : 5.4;
+        const hOff = p.state === 'DRIVING' ? (p.camClose ? 2.0 : 2.5) : 1.8;
+        let sx = 0, sy = 0;
+        if (p.camShake > 0) { p.camShake = Math.max(0, p.camShake - dt * 1.6); sx = (Math.random() - 0.5) * p.camShake; sy = (Math.random() - 0.5) * p.camShake; }
+        const cx = p.pos.x + Math.sin(p.yaw) * Math.cos(p.pitch) * dist + sx;
+        const cy = p.pos.y + hOff + Math.sin(p.pitch) * dist + sy;
+        const cz = p.pos.z + Math.cos(p.yaw) * Math.cos(p.pitch) * dist;
+        this.cam.position.set(cx, Math.max(1.2, cy), cz);
+        this.cam.lookAt(p.pos.x, p.pos.y + 1.4, p.pos.z);
+      }
+      loop() {
+        requestAnimationFrame(() => this.loop());
+        try {
+          const now = performance.now(), dt = Math.min(0.05, (now - this.lastT) * 0.001); this.lastT = now;
+          this.updatePlayer(dt);
+          this.vehs.update(dt, this.p, this.npcs, this.crime, !!this.dlgNpc);
+          this.npcs.update(dt, this.p, this.vehs.list, this.dlgNpc);
+          this.crime.update(dt, this.p, this.vehs.list, this);
+          this.ui.updateBubs(dt);
+          this.updateHUD(dt);
+          this.updateCamera(dt);
+          if (this.world.ball) { this.world.ball.position.x = 155 + Math.sin(now * 0.002) * 8; this.world.ball.position.z = 165 + Math.cos(now * 0.0024) * 5; }
+          this.renderer.render(this.scene, this.cam);
+        } catch (_) {}
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 13. SAFE STARTUP BOOTSTRAP
+    // -------------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', () => {
+      let highGfx = false, started = false;
+      const bLow = document.getElementById('btn-gfx-low'), bHigh = document.getElementById('btn-gfx-high');
+      const bPlay = document.getElementById('btn-play'), errEl = document.getElementById('start-err');
+
+      bLow.onclick = () => { highGfx = false; bLow.classList.add('active'); bHigh.classList.remove('active'); };
+      bHigh.onclick = () => { highGfx = true; bHigh.classList.add('active'); bLow.classList.remove('active'); };
+      document.getElementById('btn-open-set').onclick = () => document.getElementById('set-modal').classList.add('open');
+
+      bPlay.onclick = async () => {
+        if (started) return;
+        errEl.classList.remove('show');
+        bPlay.textContent = 'Đang tải đồ họa 3D...';
+        bPlay.disabled = true;
+        const ok = await loadThree();
+        if (!ok) {
+          bPlay.textContent = 'CHƠI NGAY'; bPlay.disabled = false;
+          errEl.textContent = 'Không thể tải thư viện 3D (Three.js). Hãy kiểm tra kết nối mạng hoặc mở bằng Safari/Chrome rồi bấm CHƠI NGAY.';
+          errEl.classList.add('show');
+          return;
+        }
+        try {
+          started = true;
+          document.getElementById('start-screen').classList.add('hide');
+          document.getElementById('hud').classList.add('active');
+          window._game = new Game(highGfx);
+        } catch (e) {
+          started = false; bPlay.textContent = 'CHƠI NGAY'; bPlay.disabled = false;
+          document.getElementById('start-screen').classList.remove('hide');
+          errEl.textContent = 'Lỗi khởi tạo 3D: ' + (e && e.message ? e.message : 'Không xác định');
+          errEl.classList.add('show');
+        }
+      };
+    });
+  })();
+  </script>
+</body>
+</html>
